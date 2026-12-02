@@ -1,0 +1,10 @@
+family,degree,n_ctrl,spans,subdivide,hull_degree,thrust_rows,free_variables,status,checks_passed,delta_v_km_s,required_peak_mm_s2,sampled_peak_mm_s2,hull_bound_mm_s2,hull_excess_percent,ipopt_iterations,wall_time_s,swept_revolutions,directory
+hpq,3,10,7,0,27,196,24,Solve_Succeeded,True,10.521712,0.300918,0.300918,0.300918,0.000,51,1.17,,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_multispan/hpq_deg3_ctrl10_sub0
+two-spline,3,10,7,0,18,133,18,Solve_Succeeded,True,9.769156,0.326572,0.326572,0.326572,-0.000,32,0.37,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_multispan/two-spline_deg3_ctrl10_sub0
+two-spline,3,14,11,0,18,209,30,Solve_Succeeded,True,10.055941,0.287184,0.287184,0.287184,-0.000,37,0.63,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_multispan/two-spline_deg3_ctrl14_sub0
+hpq,3,10,7,1,27,392,24,Solve_Succeeded,True,10.369362,0.293703,0.293703,0.293703,0.000,260,5.18,,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_multispan/hpq_deg3_ctrl10_sub1
+two-spline,3,10,7,1,18,266,18,Solve_Succeeded,True,9.769156,0.326572,0.326572,0.326572,-0.000,37,0.46,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_multispan/two-spline_deg3_ctrl10_sub1
+two-spline,3,14,11,1,18,418,30,Solve_Succeeded,True,10.058679,0.287181,0.287181,0.287181,-0.000,34,0.74,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_multispan/two-spline_deg3_ctrl14_sub1
+hpq,5,10,5,0,45,230,24,Solve_Succeeded,True,9.558240,0.269568,0.269568,0.269568,0.000,99,3.63,,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_multispan/hpq_deg5_ctrl10_sub0
+two-spline,5,10,5,0,30,155,18,Solve_Succeeded,True,9.914811,0.281042,0.281042,0.281042,0.000,99,1.47,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_multispan/two-spline_deg5_ctrl10_sub0
+two-spline,5,14,9,0,30,279,30,Solve_Succeeded,True,9.860234,0.266504,0.266504,0.266504,0.000,69,2.61,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_multispan/two-spline_deg5_ctrl14_sub0

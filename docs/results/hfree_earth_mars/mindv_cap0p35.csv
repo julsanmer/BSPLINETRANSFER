@@ -1,0 +1,10 @@
+family,degree,n_ctrl,spans,subdivide,hull_degree,thrust_rows,free_variables,status,checks_passed,delta_v_km_s,required_peak_mm_s2,sampled_peak_mm_s2,hull_bound_mm_s2,hull_excess_percent,ipopt_iterations,wall_time_s,swept_revolutions,directory
+hpq,9,10,1,0,,,,Infeasible_Problem_Detected,False,,,,,,,17.48,,output/sundman_families_mars_2028-06-24_tof460d_rev1_mindv_cap0p35_hull/hpq_deg9_ctrl10_sub0
+two-spline,9,10,1,0,54,55,18,Solve_Succeeded,True,7.988182,0.350000,0.350000,0.350000,0.000,46,1.58,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_mindv_cap0p35_hull/two-spline_deg9_ctrl10_sub0
+two-spline,13,14,1,0,78,79,30,Solve_Succeeded,True,7.759000,0.350000,0.350000,0.350000,0.000,137,6.74,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_mindv_cap0p35_hull/two-spline_deg13_ctrl14_sub0
+hpq,3,10,7,1,27,392,24,Solve_Succeeded,True,7.836113,0.350000,0.350000,0.350000,0.000,666,60.97,,output/sundman_families_mars_2028-06-24_tof460d_rev1_mindv_cap0p35_hull/hpq_deg3_ctrl10_sub1
+two-spline,3,10,7,1,18,266,18,Solve_Succeeded,True,8.682446,0.350000,0.350000,0.350000,-0.000,139,7.49,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_mindv_cap0p35_hull/two-spline_deg3_ctrl10_sub1
+two-spline,3,14,11,1,,,,IPOPT failed: Maximum_Iterations_Exceeded,False,,,,,,,291.46,,output/sundman_families_mars_2028-06-24_tof460d_rev1_mindv_cap0p35_hull/two-spline_deg3_ctrl14_sub1
+hpq,5,10,5,0,45,230,24,Solve_Succeeded,True,7.764161,0.350000,0.349552,0.350000,0.128,918,71.63,,output/sundman_families_mars_2028-06-24_tof460d_rev1_mindv_cap0p35_hull/hpq_deg5_ctrl10_sub0
+two-spline,5,10,5,0,30,155,18,Solve_Succeeded,True,7.875863,0.350000,0.350000,0.350000,0.000,66,3.50,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_mindv_cap0p35_hull/two-spline_deg5_ctrl10_sub0
+two-spline,5,14,9,0,,,,IPOPT failed: Maximum_Iterations_Exceeded,False,,,,,,,277.90,,output/sundman_families_mars_2028-06-24_tof460d_rev1_mindv_cap0p35_hull/two-spline_deg5_ctrl14_sub0
