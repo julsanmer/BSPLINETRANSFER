@@ -1,8 +1,9 @@
-"""Six-panel summary of one h-free (``two-spline``) Sundman solution.
+"""Six-panel summary of one h-free Sundman solution.
 
 Reads ``solution.json`` and ``trajectory.csv`` written by
-``optimizer.sundman_hull_families --family two-spline`` and saves
-``hfree_case.png`` (or ``--output``).  Run from the repository root::
+``optimizer.sundman_hull_families`` with ``--family two-spline``
+(``rho = p^2 - q^2``) or ``--family two-spline-quadrant`` (``rho = 2 p q``)
+and saves ``hfree_case.png`` (or ``--output``).  Run from the repository root::
 
     python experiments/plot_two_spline_case.py <solution directory>
 """
@@ -25,8 +26,11 @@ directory = Path(sys.argv[1])
 target = (Path(sys.argv[sys.argv.index("--output") + 1])
           if "--output" in sys.argv else directory / "hfree_case.png")
 summary = json.loads((directory / "solution.json").read_text())
-if summary.get("family") != "two-spline":
-    raise SystemExit("this script plots two-spline solutions only")
+MAPS = {"two-spline": "h-free (ρ = p² − q²)",
+        "two-spline-quadrant": "h-free quadrant (ρ = 2pq)"}
+family = summary.get("family")
+if family not in MAPS:
+    raise SystemExit("this script plots two-spline and two-spline-quadrant solutions")
 data = np.genfromtxt(directory / "trajectory.csv", delimiter=",", names=True)
 days = data["time"] * DAYS_PER_CANONICAL_TIME
 sigma, x, y, z, radius = (data[k] for k in ("sigma", "x", "y", "z", "R"))
@@ -34,8 +38,14 @@ u = {k: data[f"u_{k}"] * CANONICAL_ACCEL_TO_MM_S2
      for k in ("rho", "theta", "z", "norm")}
 bound = summary["continuous_bernstein_bound_for_returned_trajectory_mm_s2"]
 rho = np.hypot(x, y)
-p = np.sqrt(0.5 * (radius + rho))
-q = z / (2.0 * p)
+if family == "two-spline-quadrant":
+    p = np.sqrt(0.5 * (radius + z))
+    q = np.sqrt(0.5 * (radius - z))
+    q_scale, q_label = 1.0, "q"
+else:
+    p = np.sqrt(0.5 * (radius + rho))
+    q = z / (2.0 * p)
+    q_scale, q_label = 20.0, "20 × q"
 
 plt.rcParams.update({
     "font.size": 10, "axes.spines.top": False, "axes.spines.right": False,
@@ -100,7 +110,7 @@ ax.legend(loc="center", fontsize=9)
 
 ax = axes[1, 1]
 ax.plot(sigma, p, color=BLUE, lw=2, label="p")
-ax.plot(sigma, 20.0 * q, color=ORANGE, lw=2, label="20 × q")
+ax.plot(sigma, q_scale * q, color=ORANGE, lw=2, label=q_label)
 ax.plot(sigma, radius, color=AQUA, lw=2, label="r = p² + q²")
 ax.set(xlabel="spline parameter σ", ylabel="primitive value (√AU, AU for r)",
        title="Primitives p, q and the radius")
@@ -116,7 +126,7 @@ ax.legend(fontsize=9)
 
 parameters = summary["parameters"]
 fig.suptitle(
-    f"h-free Sundman solution, degree {parameters['degree']}, "
+    f"{MAPS[family]} Sundman solution, degree {parameters['degree']}, "
     f"{parameters['n_ctrl']} controls, {parameters['mode']}: "
     f"peak {summary['required_peak_acceleration_mm_s2']:.4f} mm/s², "
     f"ΔV {summary['delta_v_reference_km_s']:.3f} km/s",

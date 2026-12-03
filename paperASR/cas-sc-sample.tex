@@ -131,27 +131,23 @@ This work mainly compares with the \citep{Gondelach2015} high-order solutions fo
 
 The structure of this paper is as follows. Section~\ref{sec:problem} states the low-thrust rendezvous problem in cylindrical coordinates, its polynomial shaping, and the semi-infinite thrust constraint that shaping leaves open. Section~\ref{sec:enforcement} develops the analytical enforcement of that constraint: the Levi-Civita and Kustaanheimo--Stiefel maps that make the heliocentric distance polynomial, the Sundman transformation that lowers the degree of the control numerators, the rational B\'ezier convex-hull condition, and the three shaping families built on it. Section~\ref{sec:implementation} describes the nonlinear program, the seeding procedure, and the post-solve verification. Section~\ref{sec:results} presents numerical results, and Section~\ref{sec:conclusions} concludes the paper.
 
-\section{Shaping-based low-thrust interplanetary rendezvous}
+\section{Shape-based low-thrust interplanetary rendezvous}
 \label{sec:problem}
 
 \subsection{Low-thrust interplanetary rendezvous}
 \label{sec:continuous}
 
-This work focuses on the fixed-time rendezvous problem with
-low thrust. The transfer time and number of revolutions are fixed, and the goal
-is to minimize an objective function which depends on the control. Since the
-spacecraft mass is not included as a state variable, the control
-$\mathbf{u}$ represents thrust acceleration rather than thrust force. The
-trajectory is parameterized in cylindrical coordinates
-$\mathbf{q}=[\rho,\,\theta,\,z]^T$, where $\rho$ is the distance of the spacecraft projection
-onto the ecliptic plane from the Sun, $\theta$ is the ecliptic longitude, and
-$z$ is the displacement normal to the ecliptic. The heliocentric distance is $r=\sqrt{\rho^2+z^2}$. Using the cylindrical velocity $\mathbf{v}=[v_\rho,\,v_\theta,\,v_z]^T$, the
+This work focuses on the fixed-time interplanetary rendezvous problem with
+low thrust. The transfer time and number of revolutions are fixed. The goal
+is to minimize an objective function which depends on the control. For the sake of simplicity the mass is not included as a state variable thus the control
+$\mathbf{u}$ represents the thrust acceleration. The dynamics are described with cylindrical coordinates $\mathbf{q}=[\rho,\,\theta,\,z]^T$, where $\rho$ is the distance of the spacecraft from the Sun projected onto the ecliptic plane, $\theta$ is the ecliptic longitude, and
+$z$ is the altitude normal to the ecliptic. The heliocentric distance is $r=\sqrt{\rho^2+z^2}$. Using the cylindrical velocity $\mathbf{v}=[v_\rho,\,v_\theta,\,v_z]^T$, the
 low-thrust rendezvous problem is
 
 \begin{mini}
 	{\mathbf{u}(\cdot)}
 	{J(\mathbf{u}(\cdot))}
-	{\label{prob:main}}{}
+	{\label{eq:main}}{}
 	\addConstraint{\dot{\rho}=v_\rho,\qquad\quad\>\>\>
 		\dot{v}_\rho=\frac{v_\theta^2}{\rho}-\frac{\mu\rho}{r^3}+u_\rho}
 	\addConstraint{\dot{\theta}=\frac{v_\theta}{\rho},\qquad\quad\>\>
@@ -163,28 +159,199 @@ low-thrust rendezvous problem is
 	\addConstraint{\mathbf{q}(t_f)=\mathbf{q}_f,\qquad
 		\mathbf{v}(t_f)=\mathbf{v}_f}
 	\addConstraint{\lVert\mathbf{u}(t)\rVert\leq u_{\max},
-		\qquad t\in[t_0,t_f].}
+		\qquad t\in[t_0,\>t_f].}
 \end{mini}
 
 The boundary states are obtained from the ephemerides of the departure and
 target bodies at $t_0$ and $t_f$, respectively. The transfer time
-$T=t_f-t_0$ and the number of revolutions $N\in\mathbb{N}$ are fixed. The
-unwrapped terminal longitude is selected consistently with $N$, i.e., it
-differs from the physical terminal longitude by the required multiple of
-$2\pi$.
+$T=t_f-t_0$ and the number of revolutions $N\in\mathbb{N}$ are fixed. The number of revolutions is considered within the terminal cylindrical coordinate as $\mathbf{q}_f=[\rho_f,\>\theta_f+2\pi N,\>z_f]$ where $\theta_f\in[0,\>2\pi]$ is the final ecliptic longitude of the target. The objective function is arbitrary though this work focuses on either the minimum-$\Delta V$ problem
+$J=\Delta V=\int_{t_0}^{t_f}\lVert\mathbf{u}(t)\rVert\,\mathrm{d}t$ or the minimum-control peak problem $J=u_{\mathrm{max}}$. 
 
-Two objectives are considered. In the minimum-$\Delta V$ problem,
-$J=\Delta V=\int_{t_0}^{t_f}\lVert\mathbf{u}(t)\rVert\,\mathrm{d}t$ for a
-prescribed acceleration cap $u_{\max}$; solving it for a sequence of caps
-traces the $u_{\max}$--$\Delta V$ Pareto front, and when no cap is prescribed
-the path constraint is omitted and the peak acceleration is evaluated a
-posteriori. In the minimum-peak problem, $u_{\max}$ is itself a decision
-variable and $J=u_{\max}$, so the path constraint is active by construction.
-In both cases the path constraint must hold at every instant of the transfer,
-which is the difficulty addressed in this work.
+\subsection{Shape-based methods}
 
-\subsection{Polynomial shaping as a finite-dimensional problem}
-\label{sec:shaping}
+In path planning, shape-based methods parameterize the trajectory and recover the control by using inverse dynamics. Their main advantage is that dynamics is satisfied by construction. In the problem under consideration, the cylindrical coordinates $\mathbf{q}$ shall be parameterized with arbitrary shape functions $\phi_i(t)$ with associated coefficients $\mathbf{c}_i$
+\begin{equation}
+\mathbf{q}(t)=\sum^{n_c}_{i=1}\mathbf{c}_i\phi_i(t),\qquad \dot{\mathbf{q}}(t)=\sum^{n_c}_{i=1}\mathbf{c}_i\dot{\phi}_i(t),\qquad \ddot{\mathbf{q}}(t)=\sum^{n_c}_{i=1}\mathbf{c}_i\ddot{\phi}_i(t).
+\end{equation}
+For the sake of brevity we describe the previous summations with the following vectorial notation
+\begin{equation}
+\mathbf{q}=\begin{bmatrix}
+\rho\\
+\theta\\
+z
+\end{bmatrix}=\begin{bmatrix}
+\mathbf{C}_\rho\cdot\pmb{\Phi}(t)\\
+\mathbf{C}_\theta\cdot\pmb{\Phi}(t)\\
+\mathbf{C}_z\cdot\pmb{\Phi}(t)
+\end{bmatrix},\qquad \dot{\mathbf{q}}=\begin{bmatrix}
+\dot{\rho}\\
+\dot{\theta}\\
+\dot{z}
+\end{bmatrix}=\begin{bmatrix}
+\mathbf{C}_\rho\cdot\dot{\pmb{\Phi}}(t)\\
+\mathbf{C}_\theta\cdot\dot{\pmb{\Phi}}(t)\\
+\mathbf{C}_z\cdot\dot{\pmb{\Phi}}(t)
+\end{bmatrix},\qquad 
+\ddot{\mathbf{q}}=\begin{bmatrix}
+	\ddot{\rho}\\
+	\ddot{\theta}\\
+	\ddot{z}
+\end{bmatrix}=\begin{bmatrix}
+	\mathbf{C}_\rho\cdot\ddot{\pmb{\Phi}}(t)\\
+	\mathbf{C}_\theta\cdot\ddot{\pmb{\Phi}}(t)\\
+	\mathbf{C}_z\cdot\ddot{\pmb{\Phi}}(t)
+\end{bmatrix},
+\end{equation}
+where $\pmb{\Phi}(t)$ stacks all the shaping functions $\phi_i(t)$ and $\mathbf{C}_\rho$, $\mathbf{C}_\theta$ and $\mathbf{C}_z$ stacks all the associated coefficients $\mathbf{c}_i$ as
+\begin{equation}
+	\begin{aligned}
+		\pmb{\Phi}(t)      &= [\phi_1(t),\ldots,\phi_{n_c}(t)]^T,      &\qquad
+		\mathbf{C}_\rho    &= [c_{\rho_1},\ldots,c_{\rho_{n_c}}]^T,\\
+		\mathbf{C}_\theta  &= [c_{\theta_1},\ldots,c_{\theta_{n_c}}]^T, &\qquad
+		\mathbf{C}_z       &= [c_{z_1},\ldots,c_{z_{n_c}}]^T.
+	\end{aligned}
+\end{equation}
+
+Then, the shaped cylindrical velocities $\mathbf{v}=[v_\rho,\>v_\theta,\>v_z]^T$ are described as
+\begin{equation}
+\mathbf{v}=\begin{bmatrix}
+\dot{\rho}\\
+\rho\dot{\theta}\\
+\dot{z}
+\end{bmatrix}=\begin{bmatrix}
+\mathbf{C}_\rho\cdot\dot{\pmb{\Phi}}(t)\\
+(\mathbf{C}_\rho\cdot\pmb{\Phi}(t))(\mathbf{C}_\theta\cdot\dot{\pmb{\Phi}}(t))\\
+\mathbf{C}_z\cdot\dot{\pmb{\Phi}}(t)
+\end{bmatrix},
+\end{equation}
+and the shaped control control $\mathbf{u}=[u_\rho,\>u_\theta,\>u_z]^T$ is
+\begin{equation}
+\mathbf{u}=\begin{bmatrix}
+\ddot{\rho}-\rho\dot{\theta}^2+\dfrac{\mu\rho}{r^3}\\
+\rho\ddot{\theta}+2\dot{\rho}\dot{\theta}\\
+\ddot{z}+\dfrac{\mu z}{r^3}
+\end{bmatrix}=
+\begin{bmatrix}
+\mathbf{C}_\rho\cdot\ddot{\pmb{\Phi}}(t)-(\mathbf{C}_\rho\cdot\pmb{\Phi}(t))(\mathbf{C}_\theta\cdot\dot{\pmb{\Phi}}(t))^2+\dfrac{\mu\>\mathbf{C}_\rho\cdot\pmb{\Phi}(t)}{\left[(\mathbf{C}_\rho\cdot\pmb{\Phi}(t))^2+(\mathbf{C}_z\cdot\pmb{\Phi}(t))^2\right]^{3/2}}\\
+(\mathbf{C}_\rho\cdot\pmb{\Phi}(t))(\mathbf{C}_\theta\cdot\ddot{\pmb{\Phi}}(t))+2(\mathbf{C}_\rho\cdot\dot{\pmb{\Phi}}(t))(\mathbf{C}_\theta\cdot\dot{\pmb{\Phi}}(t))\\
+\mathbf{C}_z\cdot\ddot{\pmb{\Phi}}(t)+\dfrac{\mu\>\mathbf{C}_z\cdot\dot{\pmb{\Phi}}(t)}{\left[(\mathbf{C}_\rho\cdot\pmb{\Phi}(t))^2+(\mathbf{C}_z\cdot\pmb{\Phi}(t))^2\right]^{3/2}}
+\end{bmatrix}.\label{eq:shaped_u}
+\end{equation}
+Then, the low-thrust continuous optimization problem\>\eqref{eq:main} can be posed as a finite non-linear program
+\begin{mini}
+	{\mathbf{C}}
+	{J(\mathbf{u}(t;\mathbf{C}))}
+	{\label{eq:shaped}}{}
+	\addConstraint{\mathbf{C}\>\pmb{\Phi}(t_0)=\mathbf{q}_0,\qquad
+		\mathbf{C}\>\dot{\pmb{\Phi}}(t_0)=\dot{\mathbf{q}}_0}
+	\addConstraint{\mathbf{C}\>\pmb{\Phi}(t_f)=\mathbf{q}_f,\qquad
+	\mathbf{C}\>\dot{\pmb{\Phi}}(t_f)=\dot{\mathbf{q}}_f}
+	\addConstraint{\lVert\mathbf{u}(t;\mathbf{C})\rVert\leq u_{\max},
+		\qquad t\in[t_0,\>t_f].}
+\end{mini}
+where $\mathbf{C}=[\mathbf{C}_\rho\> | \> \mathbf{C}_{\theta}\> | \> \mathbf{C}_z]^T\in\mathbb{R}^{3\times3n_c}$ stacks all the associated coefficients which are the decision variables. The dynamics is satisfied by construction through Eq.\>\eqref{eq:shaped_u}. The boundary conditions are linear equality constraints in the decision variables. They could even be enforced analytically, through some coefficients, when working with piecewise shaping functions. Note that the velocity is changed to the first derivative of the cylindrical coordinate. The drawback of shaping methods is that the control bounds became quite complex to certify when using a shaping method. This constitutes the main goal of this manuscript. 
+
+\section{Certified thrust bounds using polynomial shaping}
+
+\subsection{Polynomial shaping}
+
+By using polynomials as the shaping functions, the cylindrical coordinates can be expressed as
+\begin{equation}
+\mathbf{q}(\tau)=\sum^{n}_{k=0}\mathbf{b}_kB_{k,n}(\tau),\qquad \tau=\dfrac{t-t_0}{T}\in[0,1],
+\end{equation}
+where $\tau$ is the normalized time, $B_{k,n}$ is the Bernstein basis polynomial of degree $n$ and $\mathbf{b}_k$ its associated control point. The Bernstein basis polynomials are known to be positive $B_{k,n}(\tau)\geq0$ in the interval $\tau\in[0,1]$. Accordingly, imposing $b_{\rho_k}\geq0$ would be a sufficient condition to ensure $\rho(\tau)\geq0$ in the entire trajectory. The goal of this section is to find a similar polynomial positivity condition for the thrust bounds constraint $\lVert\mathbf{u}(\tau;\mathbf{B})\rVert\leq u_{\mathrm{max}}$ under polynomial shaping. Note we have substituted $\mathbf{C}$ by $\mathbf{B}$ and the dimensional time $t$ for the normalized time $\tau$. 
+
+To express the thrust bounds constraint as a polynomial, the shaped control is equivalently defined as
+\begin{equation}
+\mathbf{u}=\dfrac{1}{r^3}\begin{bmatrix}
+	r^3(\ddot{\rho}-\rho\dot{\theta}^2)+\mu\rho\\
+	r^3(\rho\ddot{\theta}+2\dot{\rho}\dot{\theta})\\
+	r^3\ddot{z}+\mu z
+\end{bmatrix}=\dfrac{1}{r^3}\begin{bmatrix}
+r^3A_\rho+\mu\rho\\ r^3A_\theta\\ r^3A_z+\mu z 
+\end{bmatrix}=\dfrac{1}{r^3}\begin{bmatrix}
+P_\rho\\
+P_\theta\\
+P_z
+\end{bmatrix},
+\end{equation}
+where $A_\rho$, $A_\theta$ and $A_z$ account for the kinematic terms. The shaped control can be expressed as $\mathbf{u}=\mathbf{P}/r^3$ where $\mathbf{P}=[P_\rho,\>P_\theta,\>P_z]^T$ and the squared thrust bounds constraint reads as
+\begin{equation}
+\underbrace{(r^3A_\rho+\mu\rho)^2}_{P^2_\rho}
++\underbrace{(r^3A_\theta)^2}_{P^2_\theta}
++\underbrace{(r^3A_z+\mu z)^2}_{P^2_z}
+\leq r^6 u_{\max}^2.
+\end{equation}
+The main obstruction to apply polynomial positivity techniques in cylindrical coordinates is that the cube of the heliocentric distance $r^3=(\rho^2+z^2)^{3/2}$ is not a polynomial. The next paragraph is devoted to find a convenient change of variable to transform the thrust bound into a polynomial. 
+
+\subsection{Change of variables}
+
+\subsubsection{Levi-Civita in the meridional plane}
+
+The ecliptic longitude $\theta$ does not appear in the heliocentric distance $r$ and it is a convenient variable to fix the number of revolutions $N$. Accordingly, the meridional plane ($\theta$-fixed) variables $\rho$ and $z$ are changed to their Pythagorean primitives $p$ and $q$ as
+\begin{equation*}
+\rho=2pq,\qquad z=p^2-q^2,\qquad r=\sqrt{\rho^2+z^2}=p^2+q^2
+\end{equation*}
+hence the heliocentric distance is a polynomial in the new set of coordinates $\bar{\mathbf{q}}=[p,\>q,\>\theta]^T$. The transformation resembles the classic Levi-Civita change of variables in the orbital (meridional in this case) plane.
+
+The relation of the meridional plane derivatives with the primitives are
+\begin{equation}
+	\left\{
+	\begin{aligned}
+		\dot{\rho} &= 2(\dot{p}q+p\dot{q}),   &\qquad \ddot{\rho} &= 2(\ddot{p}q+p\ddot{q})+4\dot{p}\dot{q},\\
+		\dot{z}    &= 2(p\dot{p}-q\dot{q}),   &\qquad \ddot{z} &= 2(p\ddot{p}-q\ddot{q})+2(\dot{p}^2-\dot{q}^2).
+	\end{aligned}
+	\right.
+\end{equation}
+The kinematic terms $A_\rho$, $A_\theta$ and $A_z$ are expressed as a function of the new set of coordinates $\bar{\mathbf{q}}$ as
+\begin{equation}
+	\left\{
+	\begin{aligned}
+		A_\rho   &= \ddot{\rho}-\rho\dot{\theta}^2 &&= 2(\ddot{p}q+p\ddot{q})+4\dot{p}\dot{q}-2pq\dot{\theta}^2,\\
+		A_\theta &= \rho\ddot{\theta}+2\dot{\rho}\dot{\theta} &&= 2pq\ddot{\theta}+4(\dot{p}q+p\dot{q})\dot{\theta},\\
+		A_z &= \ddot{z} &&= 2(p\ddot{p}-q\ddot{q})+2(\dot{p}^2-\dot{q}^2).
+	\end{aligned}
+	\right.
+\end{equation}
+The cube of the heliocentric distance is
+\begin{equation}
+	r^3=(p^2+q^2)^3=p^6+3p^4q^2+3p^2q^4+q^6
+\end{equation}
+and the components of the $\mathbf{P}$ vector are
+\begin{equation}
+\left\{
+\begin{aligned}
+P_\rho&=2(p^6+3p^4q^2+3p^2q^4+q^6)\left[\ddot{p}q+p\ddot{q}+2\dot{p}\dot{q}-pq\dot{\theta}^2\right]+2\mu pq\\
+P_\theta&=2(p^6+3p^4q^2+3p^2q^4+q^6)\left[pq\ddot{\theta}+2(\dot{p}q+p\dot{q})\dot{\theta}\right]\\
+P_z&=2(p^6+3p^4q^2+3p^2q^4+q^6)\left[p\ddot{p}-q\ddot{q}+\dot{p}^2-\dot{q}^2\right]+\mu(p^2-q^2)
+\end{aligned}\right.
+\end{equation}
+Let us now paratermize the new variables $\mathbf{p}$ with Bernstein polynomials of degree $n$
+\begin{equation}
+\mathbf{p}(\tau)=\sum^{n}_{k=0}\mathbf{b}_kB_{k,n}(\tau),
+\end{equation}
+then it follows that each component of the $\mathbf{P}$ vector and $r^3$ are a sum of Bernstein polynomials. The thrust bound constraint can be expressed as
+\begin{equation}
+	\underbrace{\left(u_{\mathrm{max}}\sum^{6n}_{k=0}\mathbf{p}_{r^3_k}B_{k,n}(\tau)\right)^2}_{r^6 u_{\max}^2}-\underbrace{\left(\sum^{10n-2}_{k=0}\mathbf{p}_{\rho_k}B_{k,n}(\tau)\right)^2}_{P^2_\rho}
+	-\underbrace{\left(\sum^{9n-2}_{k=0}\mathbf{p}_{\theta_k}B_{k,n}(\tau)\right)^2}_{P^2_\theta}
+	-\underbrace{\left(\sum^{8n-2}_{k=0}\mathbf{p}_{z_k}B_{k,n}(\tau)\right)^2}_{P^2_z}-
+	\geq 0.
+\end{equation}
+where the polynomial with the highest degree arises for $P_\rho$ through the multiplications of its kinematic term with the cubic heliocentric distance $r^3A_\rho$. Squaring the thrust bound polynomial degree is $20n-4$ 
+\begin{equation}
+\sum^{20n-4}_{k=0} \mathbf{p}_kB_{k,n}(\tau)\geq 0,\qquad \mathbf{p}_k(\mathbf{B})\geq 0\qquad k=0\hdots 20n-4.
+\end{equation}
+A sufficient condition to ensure the thrust bound constraint over the entire trajectory is to ensure all the resulting coefficients are positive. This would constitute $20n-4$ non-linear inequalities constraints on the decision variables $\mathbf{B}$. 
+
+\subsubsection{Sundman transformation}
+
+The Sundman transformation is widely employed to regularize the ill-posed numerical conditioning when a close fly-by to a gravity body arises. In the problem under consideration, it is helpful to reduce the number of non-linear inequality constraints for the thrust bounds certificate. The Sundman transformation changes the independent variable from time $t$ to the Sundman parameter $s$ as
+\begin{equation}
+	\mathrm{d}t=r\,\mathrm{d}s,
+	\label{eq:sundman}
+\end{equation}
+
+\subsection{Convex-hull }
 
 Shaping methods parameterize the spacecraft trajectory with a set of basis
 functions. Some examples are Fourier series, B\'ezier curves or B-splines. By

@@ -1,0 +1,5 @@
+family,degree,n_ctrl,spans,subdivide,hull_degree,thrust_rows,free_variables,status,checks_passed,delta_v_km_s,required_peak_mm_s2,sampled_peak_mm_s2,hull_bound_mm_s2,hull_excess_percent,ipopt_iterations,wall_time_s,swept_revolutions,directory
+two-spline,9,10,1,0,54,55,18,Solve_Succeeded,True,10.005619,0.295502,0.295502,0.295502,0.000,32,0.84,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_sub0_quadrant/two-spline_deg9_ctrl10_sub0
+two-spline-quadrant,9,10,1,0,54,55,18,Solve_Succeeded,True,10.005619,0.295502,0.295502,0.295502,0.000,34,0.86,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_sub0_quadrant/two-spline-quadrant_deg9_ctrl10_sub0
+two-spline,13,14,1,0,78,79,30,Solve_Succeeded,True,9.494119,0.274977,0.274977,0.274977,0.000,38,2.69,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_sub0_quadrant/two-spline_deg13_ctrl14_sub0
+two-spline-quadrant,13,14,1,0,78,79,30,Solve_Succeeded,True,9.494119,0.274977,0.274977,0.274977,0.000,60,3.12,1.0163,output/sundman_families_mars_2028-06-24_tof460d_rev1_minpeak_hull_sub0_quadrant/two-spline-quadrant_deg13_ctrl14_sub0

@@ -12,6 +12,7 @@ from optimizer.pythagorean_3d_sundman import SundmanTimeMap
 from optimizer.sundman_hull_families import (
     FAMILIES,
     KSFamily,
+    QuadrantFamily,
     TwoSplineFamily,
     build_parser,
     evaluate_dense,
@@ -33,6 +34,10 @@ COEFFICIENTS = {
                             [1.04, 0.05, 0.6],
                             [1.09, 0.11, 1.3],
                             [1.12, 0.14, 2.1]]),
+    "two-spline-quadrant": np.array([[0.71, 0.70, 0.0],
+                                     [0.77, 0.70, 0.6],
+                                     [0.85, 0.69, 1.3],
+                                     [0.89, 0.69, 2.1]]),
     "ks": np.array([[1.00, 0.00, 0.05, 0.00],
                     [0.95, 0.35, 0.07, 0.02],
                     [0.70, 0.80, 0.10, 0.05],
@@ -90,6 +95,54 @@ class HullFunctionTests(unittest.TestCase):
             interior = slice(50, -50)
             np.testing.assert_allclose(
                 actual[interior], expected[interior], rtol=2e-5, atol=2e-5)
+
+
+class QuadrantMapTests(unittest.TestCase):
+    """The quadrant map is the two-spline map rotated by 45 degrees."""
+
+    def rotate(self, controls):
+        p, q, theta = controls.T
+        root = np.sqrt(0.5)
+        return np.column_stack((root * (p + q), root * (p - q), theta))
+
+    def test_rotated_controls_give_the_same_trajectory_and_thrust(self):
+        basis = spline_basis(DEGREE + 1, DEGREE)
+        controls = COEFFICIENTS["two-spline"]
+        rotated = self.rotate(controls)
+        sigma = np.linspace(0.0, 1.0, 101)
+        base = evaluate_dense(TwoSplineFamily, basis, controls, ARC, MU, sigma)
+        quadrant = evaluate_dense(QuadrantFamily, basis, rotated, ARC, MU, sigma)
+        for key in ("position", "rate", "control"):
+            np.testing.assert_allclose(
+                np.column_stack(quadrant[key]), np.column_stack(base[key]),
+                atol=1e-12)
+        np.testing.assert_allclose(quadrant["radius"], base["radius"], atol=1e-12)
+        self.assertTrue(np.all(rotated[:, :2] > 0.0))
+
+    def test_hull_coefficients_match_after_rotation(self):
+        controls = COEFFICIENTS["two-spline"]
+        rotated = self.rotate(controls)
+        base_hull, base_degree = family_hull_function(TwoSplineFamily, DEGREE)
+        quad_hull, quad_degree = family_hull_function(QuadrantFamily, DEGREE)
+        self.assertEqual(base_degree, quad_degree)
+        base = base_hull(*controls.T, ARC, MU)
+        quadrant = quad_hull(*rotated.T, ARC, MU)
+        for index in range(5):
+            np.testing.assert_allclose(
+                np.asarray(quadrant[index]).reshape(-1),
+                np.asarray(base[index]).reshape(-1), atol=1e-12)
+        self.assertEqual(len(quadrant), 5)  # no geometry rows for the quadrant
+
+    def test_lift_lands_in_the_open_quadrant_and_inverts_the_map(self):
+        angle = np.linspace(0.0, 2.0 * np.pi, 201)
+        cylindrical = np.column_stack((
+            1.0 + 0.3 * np.cos(angle), angle, 0.4 * np.sin(angle)))
+        lifted = QuadrantFamily.lift(cylindrical)
+        self.assertTrue(np.all(lifted[:, :2] > 0.0))
+        p, q, theta = lifted.T
+        np.testing.assert_allclose(2.0 * p * q, cylindrical[:, 0], atol=1e-12)
+        np.testing.assert_allclose(p**2 - q**2, cylindrical[:, 2], atol=1e-12)
+        np.testing.assert_allclose(theta, cylindrical[:, 1], atol=1e-12)
 
 
 class KSLiftTests(unittest.TestCase):
@@ -163,7 +216,7 @@ class SmallSolveTests(unittest.TestCase):
                 return solve(args)
 
     def test_min_peak_solves_pass_the_numerical_checks(self):
-        for family in (TwoSplineFamily, KSFamily):
+        for family in (TwoSplineFamily, QuadrantFamily, KSFamily):
             summary = self.run_family(family.name)
             self.assertEqual(summary["status"], "Solve_Succeeded")
             self.assertTrue(summary["numerical_checks_passed"])
@@ -171,6 +224,17 @@ class SmallSolveTests(unittest.TestCase):
             self.assertLessEqual(
                 summary["sampled_peak_acceleration"],
                 summary["required_peak_acceleration_bound"] * (1.0 + 1e-7))
+
+    def test_quadrant_controls_respect_the_floor_and_certify_rho(self):
+        summary = self.run_family("two-spline-quadrant")
+        floor = summary["control_floor"]
+        self.assertAlmostEqual(floor, np.sqrt(0.5 * 0.1))
+        # One free control per bounded primitive; the circular case has zero
+        # endpoint rates, so no bound on the arc length is implied.
+        self.assertEqual(summary["number_of_control_bound_rows"], 2)
+        controls = np.asarray(summary["control_coefficients"])
+        self.assertTrue(np.all(controls[:, :2] >= floor * (1.0 - 1e-9)))
+        self.assertGreaterEqual(summary["minimum_rho"], 0.1 - 1e-8)
 
     def test_revolution_lock_keeps_the_requested_count(self):
         summary = self.run_family("ks", ("--revolution-lock",))

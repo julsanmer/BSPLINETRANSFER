@@ -10,7 +10,17 @@ map.  Two families are available.
 ``two-spline``  (primitives ``p, q, theta``)
     ``rho + i z = (p + i q)^2``, so ``rho = p^2 - q^2``, ``z = 2 p q`` and
     ``R = p^2 + q^2``.  It is the existing map with ``h == 1``.  The geometry has
-    degree ``2n`` and the hull degree is ``6n`` instead of ``9n``.
+    degree ``2n`` and the hull degree is ``6n`` instead of ``9n``.  The bound
+    ``rho >= rho_min`` is imposed on the Bernstein coefficients of ``rho``.
+
+``two-spline-quadrant``  (primitives ``p, q, theta``)
+    The same square applied to the ``(z, rho)`` plane, ``z + i rho = (p + i q)^2``,
+    so ``rho = 2 p q`` and ``z = p^2 - q^2``.  It is ``two-spline`` after a 45
+    degree rotation of the ``(p, q)`` plane, hence the same trajectory set and
+    degrees, but the physical half-plane ``rho > 0`` is now the open positive
+    quadrant ``p, q > 0``.  By the convex-hull property the lower bound
+    ``sqrt(rho_min / 2)`` on every ``p`` and ``q`` control certifies
+    ``rho >= rho_min`` and fixes the branch, so no geometry rows are needed.
 
 ``ks``  (primitives ``u1, u2, u3, u4``)
     Kustaanheimo-Stiefel coordinates, ``x = L(u) u`` and ``R = |u|^2``.  The
@@ -90,13 +100,31 @@ class TwoSplineFamily:
     components = ("p", "q", "theta")
     coordinates = ("rho", "theta", "z")
     geometry = ("rho",)
+    # ``swap`` squares onto the (z, rho) plane instead: rho = 2 p q, z = p^2 - q^2.
+    swap = False
+    # Component indices whose controls carry the lower bound ``control_floor``.
+    bounded = ()
+    checks_rho = True
+
+    @classmethod
+    def square(cls, difference, product):
+        """``(rho, z)`` from ``p^2 - q^2`` and ``2 p q`` (or their derivatives)."""
+        return (product, difference) if cls.swap else (difference, product)
+
+    @classmethod
+    def meridional(cls, rho, z):
+        """Argument of the complex number the map squares."""
+        return np.arctan2(rho, z) if cls.swap else np.arctan2(z, rho)
 
     @staticmethod
-    def bernstein(coefficients, arc, mu):
+    def control_floor(args):
+        return None
+
+    @classmethod
+    def bernstein(cls, coefficients, arc, mu):
         p, q, theta = coefficients
         p2, q2 = multiply(p, p), multiply(q, q)
-        rho = add(p2, q2, -1.0)
-        z = scale(multiply(p, q), 2.0)
+        rho, z = cls.square(add(p2, q2, -1.0), scale(multiply(p, q), 2.0))
         radius = add(p2, q2)
         rho_d = derivative(rho, arc)
         rho_dd = derivative(rho_d, arc)
@@ -116,17 +144,16 @@ class TwoSplineFamily:
         p_z = _sundman_numerator(radius, radius_d, z, arc, mu)
         return (p_rho, p_theta, p_z), radius, {"rho": rho}
 
-    @staticmethod
-    def point(primitive, primitive_d, primitive_dd, mu):
+    @classmethod
+    def point(cls, primitive, primitive_d, primitive_dd, mu):
         p, q, theta = primitive
         pd, qd, theta_d = primitive_d
         pdd, qdd, theta_dd = primitive_dd
-        rho = p**2 - q**2
-        rho_d = 2 * (p * pd - q * qd)
-        rho_dd = 2 * (pd**2 + p * pdd - qd**2 - q * qdd)
-        z = 2 * p * q
-        z_d = 2 * (pd * q + p * qd)
-        z_dd = 2 * (pdd * q + 2 * pd * qd + p * qdd)
+        difference = (p**2 - q**2, 2 * (p * pd - q * qd),
+                      2 * (pd**2 + p * pdd - qd**2 - q * qdd))
+        product = (2 * p * q, 2 * (pd * q + p * qd),
+                   2 * (pdd * q + 2 * pd * qd + p * qdd))
+        (rho, rho_d, rho_dd), (z, z_d, z_dd) = cls.square(difference, product)
         radius = p**2 + q**2
         radius_d = 2 * (p * pd + q * qd)
         weight = radius**3
@@ -152,20 +179,24 @@ class TwoSplineFamily:
         _, _, values, rates = primitive_endpoint_data(args)
         return values, rates
 
-    @staticmethod
-    def lift(cylindrical):
+    @classmethod
+    def lift(cls, cylindrical):
         rho, theta, z = np.asarray(cylindrical, dtype=float).T
         radius = np.hypot(rho, z)
-        half = 0.5 * np.unwrap(np.arctan2(z, rho))
+        half = 0.5 * np.unwrap(cls.meridional(rho, z))
         root = np.sqrt(radius)
         return np.column_stack((root * np.cos(half), root * np.sin(half), theta))
 
-    @staticmethod
-    def _primitive_ends(args):
+    @classmethod
+    def endpoint_primitives(cls, args):
         radii = np.array([args.r0, args.rf], dtype=float)
-        half = 0.5 * np.array([args.phi0, args.phif], dtype=float)
+        phi = np.array([args.phi0, args.phif], dtype=float)
+        phi_rate = np.array([args.phidot0, args.phidotf], dtype=float)
+        if cls.swap:
+            # arg(z + i rho) = pi/2 - arg(rho + i z)
+            phi, phi_rate = 0.5 * np.pi - phi, -phi_rate
+        half, half_rate = 0.5 * phi, 0.5 * phi_rate
         radius_rate = np.array([args.rdot0, args.rdotf], dtype=float)
-        half_rate = 0.5 * np.array([args.phidot0, args.phidotf], dtype=float)
         _, _, values, rates = primitive_endpoint_data(args)
         root = np.sqrt(radii)
         root_rate = radius_rate / (2.0 * root)
@@ -178,13 +209,29 @@ class TwoSplineFamily:
         return primitive_values, primitive_rates
 
     def seed_ends(self, args, lifted):
-        return self._primitive_ends(args)
+        return self.endpoint_primitives(args)
 
     def clamp(self, opti, args, basis, seed, seed_arc, fibre):
-        values, rates = self._primitive_ends(args)
+        values, rates = self.endpoint_primitives(args)
         rows = [ca.MX(ca.DM(row.reshape(1, -1)))
                 for row in (values[0], rates[0], values[1], rates[1])]
         return (*rows, {})
+
+
+class QuadrantFamily(TwoSplineFamily):
+    """``z + i rho = (p + i q)^2``: the half-plane ``rho > 0`` is the quadrant
+    ``p, q > 0``, so lower bounds on the ``p`` and ``q`` controls certify
+    ``rho >= rho_min`` in place of the Bernstein coefficients of ``rho``."""
+
+    name = "two-spline-quadrant"
+    geometry = ()
+    swap = True
+    bounded = (0, 1)
+
+    @staticmethod
+    def control_floor(args):
+        # rho = 2 p q >= 2 floor^2 = rho_min on every control, hence everywhere.
+        return float(np.sqrt(0.5 * args.rho_min))
 
 
 def ks_form(a, b):
@@ -252,6 +299,12 @@ class KSFamily:
     components = ("u1", "u2", "u3", "u4")
     coordinates = ("x", "y", "z")
     geometry = ()
+    bounded = ()
+    checks_rho = False
+
+    @staticmethod
+    def control_floor(args):
+        return None
 
     @staticmethod
     def bernstein(coefficients, arc, mu):
@@ -346,7 +399,8 @@ class KSFamily:
                 extras)
 
 
-FAMILIES = {family.name: family for family in (TwoSplineFamily, KSFamily)}
+FAMILIES = {family.name: family
+            for family in (TwoSplineFamily, QuadrantFamily, KSFamily)}
 
 
 def ks_factors(u):
@@ -580,7 +634,7 @@ def solve(args):
     opti = ca.Opti()
     arc = opti.variable()
     opti.set_initial(arc, seed_arc)
-    opti.subject_to(arc >= args.arc_min * seed_arc)
+    arc_lower, arc_upper = args.arc_min * seed_arc, np.inf
     start, start_rate, end, end_rate, extras = family.clamp(
         opti, args, basis, seed, seed_arc, args.fibre)
     start_d, end_d = basis(0.0, 1), basis(1.0, 1)
@@ -595,6 +649,46 @@ def solve(args):
         controls = ca.vertcat(start, second, penultimate, end)
     projected_seed = np.asarray(
         opti.debug.value(controls, opti.initial())).reshape(args.n_ctrl, count)
+
+    # Lower bounds on the bounded primitives' controls (two-spline-quadrant).
+    # The free controls are bounded directly.  The second and penultimate
+    # controls are affine in the arc length with numeric coefficients, so their
+    # floors become bounds on the arc length; every bound is then a plain
+    # variable bound that IPOPT keeps at every iterate.
+    control_floor = family.control_floor(args)
+    bound_rows = 0
+    if family.bounded:
+        values, rates = family.endpoint_primitives(args)
+        for index in family.bounded:
+            if np.any(values[:, index] <= control_floor):
+                raise ValueError("an endpoint primitive lies below the control "
+                                 "floor sqrt(rho-min / 2); lower --rho-min")
+            if n_free:
+                opti.subject_to(free[:, index] >= control_floor)
+                bound_rows += n_free
+            affine = (
+                (radius_endpoints[0] * rates[0, index] / start_d[1],
+                 -start_d[0] * values[0, index] / start_d[1]),
+                (radius_endpoints[1] * rates[1, index] / end_d[-2],
+                 -end_d[-1] * values[1, index] / end_d[-2]))
+            for slope, offset in affine:
+                if abs(slope) < 1e-15:
+                    if offset < control_floor:
+                        raise ValueError("an endpoint rate leaves a control "
+                                         "below the floor; lower --rho-min")
+                elif slope > 0:
+                    arc_lower = max(arc_lower, (control_floor - offset) / slope)
+                else:
+                    arc_upper = min(arc_upper, (control_floor - offset) / slope)
+        if arc_lower > arc_upper:
+            raise ValueError("the control floor leaves no feasible Sundman arc "
+                             "length; lower --rho-min")
+        if np.isfinite(arc_upper):
+            opti.subject_to(arc <= arc_upper)
+            bound_rows += 1
+        if arc_lower > args.arc_min * seed_arc:
+            bound_rows += 1
+    opti.subject_to(arc >= arc_lower)
 
     lock = None
     if getattr(args, "revolution_lock", False):
@@ -698,7 +792,10 @@ def solve(args):
         opti.minimize(delta_v_expression
                       / (float(np.sqrt(reference_squared)) * args.tof))
 
-    opti.solver("ipopt", {"print_time": not args.quiet}, {
+    # With bounded primitives the control floors become true variable bounds
+    # (lbx), which IPOPT never violates at any iterate, unlike inequality rows.
+    opti.solver("ipopt", {"print_time": not args.quiet,
+                          "detect_simple_bounds": bool(family.bounded)}, {
         "max_iter": args.max_iter,
         "tol": 1e-9,
         "constr_viol_tol": 1e-9,
@@ -794,7 +891,7 @@ def solve(args):
         np.all(np.isfinite(solved_controls))
         and np.isfinite(solved_arc) and solved_arc > 0
         and np.min(radius) >= args.r_min - 1e-8
-        and ("rho" not in family.geometry or minimum_rho >= args.rho_min - 1e-8)
+        and (not family.checks_rho or minimum_rho >= args.rho_min - 1e-8)
         and thrust_checks_passed
         and revolution_error <= 1e-3
         and (lock_margin is None or lock_margin >= lock["floor"] * (1 - 1e-6))
@@ -840,6 +937,9 @@ def solve(args):
             count * n_free + 1 + len(extras) + int(minimize_peak)
             + delta_v_node_count),
         "number_of_thrust_inequalities": thrust_count,
+        "control_floor": control_floor,
+        "number_of_control_bound_rows": bound_rows,
+        "control_floor_as_simple_bounds": bool(family.bounded),
         "required_peak_acceleration_bound": limit,
         "required_peak_acceleration_mm_s2": limit * CANONICAL_ACCEL_TO_MM_S2,
         "seed_hull_peak_bound_mm_s2":

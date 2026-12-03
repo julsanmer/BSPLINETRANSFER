@@ -2,9 +2,9 @@
 
 Every row starts from the same minimum-Delta-V cylindrical B-spline solution.
 ``hpq`` is the existing ``optimizer.pythagorean_3d_sundman`` solver, seeded
-exactly as ``optimizer.optimizers`` seeds it; ``two-spline`` and ``ks`` come
-from ``optimizer.sundman_hull_families`` and fit their own primitives to the
-same B-spline path.
+exactly as ``optimizer.optimizers`` seeds it; ``two-spline``,
+``two-spline-quadrant`` and ``ks`` come from ``optimizer.sundman_hull_families``
+and fit their own primitives to the same B-spline path.
 
 Configurations are ``family:degree:n_ctrl[:subdivide]``; ``ks-lock`` is ``ks``
 with ``--revolution-lock``.  Run from the
