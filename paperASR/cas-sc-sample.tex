@@ -326,7 +326,7 @@ P_\theta&=2(p^6+3p^4q^2+3p^2q^4+q^6)\left[pq\ddot{\theta}+2(\dot{p}q+p\dot{q})\d
 P_z&=2(p^6+3p^4q^2+3p^2q^4+q^6)\left[p\ddot{p}-q\ddot{q}+\dot{p}^2-\dot{q}^2\right]+\mu(p^2-q^2)
 \end{aligned}\right.
 \end{equation}
-Let us now paratermize the new variables $\mathbf{p}$ with Bernstein polynomials of degree $n$
+Let us now parameterize the new variables $\mathbf{p}$ with Bernstein polynomials of degree $n$
 \begin{equation}
 \mathbf{p}(\tau)=\sum^{n}_{k=0}\mathbf{b}_kB_{k,n}(\tau),
 \end{equation}
@@ -334,7 +334,7 @@ then it follows that each component of the $\mathbf{P}$ vector and $r^3$ are a s
 \begin{equation}
 	\underbrace{\left(u_{\mathrm{max}}\sum^{6n}_{k=0}\mathbf{p}_{r^3_k}B_{k,n}(\tau)\right)^2}_{r^6 u_{\max}^2}-\underbrace{\left(\sum^{10n-2}_{k=0}\mathbf{p}_{\rho_k}B_{k,n}(\tau)\right)^2}_{P^2_\rho}
 	-\underbrace{\left(\sum^{9n-2}_{k=0}\mathbf{p}_{\theta_k}B_{k,n}(\tau)\right)^2}_{P^2_\theta}
-	-\underbrace{\left(\sum^{8n-2}_{k=0}\mathbf{p}_{z_k}B_{k,n}(\tau)\right)^2}_{P^2_z}-
+	-\underbrace{\left(\sum^{8n-2}_{k=0}\mathbf{p}_{z_k}B_{k,n}(\tau)\right)^2}_{P^2_z}
 	\geq 0.
 \end{equation}
 where the polynomial with the highest degree arises for $P_\rho$ through the multiplications of its kinematic term with the cubic heliocentric distance $r^3A_\rho$. Squaring the thrust bound polynomial degree is $20n-4$ 
@@ -347,9 +347,69 @@ A sufficient condition to ensure the thrust bound constraint over the entire tra
 
 The Sundman transformation is widely employed to regularize the ill-posed numerical conditioning when a close fly-by to a gravity body arises. In the problem under consideration, it is helpful to reduce the number of non-linear inequality constraints for the thrust bounds certificate. The Sundman transformation changes the independent variable from time $t$ to the Sundman parameter $s$ as
 \begin{equation}
-	\mathrm{d}t=r\,\mathrm{d}s,
+	\mathrm{d}t=r\,\mathrm{d}s.
 	\label{eq:sundman}
 \end{equation}
+The transformation from derivatives in time to the Sundman parameter is
+\begin{equation}
+\dot{f}=\dfrac{f'}{r},\qquad \ddot{f}=\dfrac{1}{r}\left(\dfrac{f'}{r}\right)'=\dfrac{r f''-r'f'}{r^3}.
+\end{equation}
+The derivatives with respect to $s$ are denoted with a prime. Let us begin by expressing the control $\mathbf{u}$ as a function of the Sundman parameter
+\begin{equation}
+	\mathbf{u}=\dfrac{1}{r^3}
+	\begin{bmatrix}
+	r\rho''-r'\rho'-r\rho\,(\theta')^2+\mu\rho\\
+	\rho\,(r\theta''-r'\theta')+2r\rho'\theta'\\
+	rz''-r'z'+\mu z
+	\end{bmatrix}=\dfrac{1}{r^3}\begin{bmatrix}
+	D_\rho+\mu\rho\\
+	D_\theta\\
+	D_z+\mu z
+	\end{bmatrix},
+	\label{eq:sundmancontrol}
+\end{equation}
+where $D_\rho$, $D_\theta$ and $D_z$ are the kinematic acceleration terms for the Sundman parameter. Note that $D_\rho=r^3A_\rho$, $D_\theta=r^3A_\theta$ and $D_z=r^3A_z$. The kinematic acceleration terms for $s$ naturally absorb the $r^3$ term. These kinematic terms are expressed as 
+\begin{equation}
+	\left\{
+	\begin{aligned}
+		D_\rho&=2(p^2+q^2)(pq''+qp'')-2pq\left[2(p'^2+q'^2)+(p^2+q^2)(\theta')^2\right]\\
+		D_\theta&=2pq\,(p^2+q^2)\,\theta''+4(p^3q'+q^3p')\,\theta'\\
+		D_z&=2(p^2+q^2)(pp''-qq'')-2(p^2-q^2)(p'^2+q'^2)
+	\end{aligned}
+	\right.
+\end{equation}
+and the components of the $\mathbf{P}$ vector are
+\begin{equation}
+	\left\{
+	\begin{aligned}
+		P_\rho&=2(p^2+q^2)(pq''+qp'')-2pq\left[2(p'^2+q'^2)+(p^2+q^2)(\theta')^2\right]+2\mu pq\\
+		P_\theta&=2pq\,(p^2+q^2)\,\theta''+4(p^3q'+q^3p')\,\theta'\\
+		P_z&=2(p^2+q^2)(pp''-qq'')-2(p^2-q^2)(p'^2+q'^2)+\mu(p^2-q^2)
+	\end{aligned}\right.
+\end{equation}
+By assuming a polynomial shaping as a function of the Sundman parameter
+\begin{equation}
+	\mathbf{p}(s)=\sum^{n}_{k=0}\mathbf{b}_kB_{k,n}(s),\qquad s\in[0,1],
+\end{equation}
+the thrust bound constraint would read as
+\begin{equation}
+	\underbrace{\left(u_{\mathrm{max}}\sum^{6n}_{k=0}\mathbf{p}_{r^3_k}B_{k,n}(\tau)\right)^2}_{r^6 u_{\max}^2}-\underbrace{\left(\sum^{6n-2}_{k=0}\mathbf{p}_{\rho_k}B_{k,n}(\tau)\right)^2}_{P^2_\rho}
+	-\underbrace{\left(\sum^{5n-2}_{k=0}\mathbf{p}_{\theta_k}B_{k,n}(\tau)\right)^2}_{P^2_\theta}
+	-\underbrace{\left(\sum^{4n-2}_{k=0}\mathbf{p}_{z_k}B_{k,n}(\tau)\right)^2}_{P^2_z}
+	\geq 0.
+\end{equation}
+thus the number of non-linear inequality constraints is reduced to $12n$  and $r^6u^2_{\mathrm{max}}$ is now the highest degree term
+\begin{equation}
+	\sum^{12n}_{k=0} \mathbf{p}_kB_{k,n}(s)\geq 0,\qquad \mathbf{p}_k(\mathbf{B})\geq 0\qquad k=0\hdots 12n.
+\end{equation}
+The main caveat of using the Sundman parameter as an independent variable is that a fixed-time transfer requires an additional equality constraint as
+\begin{equation}
+	T
+	=\int_{s_0}^{s_f}r\,\mathrm{d}s
+	=S\int_{0}^{1}\left(p^2+q^2\right)\,\mathrm{d}\sigma,
+	\label{eq:sundman_tof}
+\end{equation}
+where $S$ is the total transfer length in the Sundman parameter which is an additional decision variable of the problem. The integral has a closed form since $p$ and $q$ are parameterized as polynomials. 
 
 \subsection{Convex-hull }
 
@@ -736,7 +796,7 @@ in $S$. The prescribed time of flight is enforced through
 \begin{equation}
 	T=t_f-t_0
 	=\int_{s_0}^{s_f}r\,\mathrm{d}s
-	=S\int_{0}^{1}r(\sigma)\,\mathrm{d}\sigma,
+	=S\int_{0}^{1}p^2+q^2\,\mathrm{d}\sigma,
 	\label{eq:normalized-sundman-time-of-flight}
 \end{equation}
 whose integrand is polynomial on each span, so the constraint is polynomial
@@ -940,6 +1000,12 @@ The comparison scripts and generated CSV files are contained in the FASTTRANSFER
 \section*{Acknowledgements}
 
 Funding, institutional support, and computational-resource acknowledgements will be added before submission.
+
+\appendix{Derivation of derivatives with respect to Sundman parameter}
+
+\section{Derivatives with respect to Sundman parameter}
+
+
 
 \bibliographystyle{cas-model2-names}
 \bibliography{cas-refs.bib}
