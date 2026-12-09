@@ -332,14 +332,14 @@ Let us now parameterize the new variables $\mathbf{p}$ with Bernstein polynomial
 \end{equation}
 then it follows that each component of the $\mathbf{P}$ vector and $r^3$ are a sum of Bernstein polynomials. The thrust bound constraint can be expressed as
 \begin{equation}
-	\underbrace{\left(u_{\mathrm{max}}\sum^{6n}_{k=0}\mathbf{p}_{r^3_k}B_{k,n}(\tau)\right)^2}_{r^6 u_{\max}^2}-\underbrace{\left(\sum^{10n-2}_{k=0}\mathbf{p}_{\rho_k}B_{k,n}(\tau)\right)^2}_{P^2_\rho}
-	-\underbrace{\left(\sum^{9n-2}_{k=0}\mathbf{p}_{\theta_k}B_{k,n}(\tau)\right)^2}_{P^2_\theta}
-	-\underbrace{\left(\sum^{8n-2}_{k=0}\mathbf{p}_{z_k}B_{k,n}(\tau)\right)^2}_{P^2_z}
+	\underbrace{\left(u_{\mathrm{max}}\sum^{6n}_{k=0}p_{r^3_k}B_{k,6n}(\tau)\right)^2}_{r^6 u_{\max}^2}-\underbrace{\left(\sum^{10n-2}_{k=0}p_{\rho_k}B_{k,10n-2}(\tau)\right)^2}_{P^2_\rho}
+	-\underbrace{\left(\sum^{9n-2}_{k=0}p_{\theta_k}B_{k,9n-2}(\tau)\right)^2}_{P^2_\theta}
+	-\underbrace{\left(\sum^{8n-2}_{k=0}p_{z_k}B_{k,8n-2}(\tau)\right)^2}_{P^2_z}
 	\geq 0.
 \end{equation}
 where the polynomial with the highest degree arises for $P_\rho$ through the multiplications of its kinematic term with the cubic heliocentric distance $r^3A_\rho$. Squaring the thrust bound polynomial degree is $20n-4$ 
 \begin{equation}
-\sum^{20n-4}_{k=0} \mathbf{p}_kB_{k,n}(\tau)\geq 0,\qquad \mathbf{p}_k(\mathbf{B})\geq 0\qquad k=0\hdots 20n-4.
+\sum^{20n-4}_{k=0} p_kB_{k,20n-4}(\tau)\geq 0,\qquad p_k(\mathbf{B})\geq 0\qquad k=0\hdots 20n-4.
 \end{equation}
 A sufficient condition to ensure the thrust bound constraint over the entire trajectory is to ensure all the resulting coefficients are positive. This would constitute $20n-4$ non-linear inequalities constraints on the decision variables $\mathbf{B}$. 
 
@@ -366,7 +366,7 @@ The derivatives with respect to $s$ are denoted with a prime. Let us begin by ex
 	D_\theta\\
 	D_z+\mu z
 	\end{bmatrix},
-	\label{eq:sundmancontrol}
+	\label{eq:sundmancontrol_arc}
 \end{equation}
 where $D_\rho$, $D_\theta$ and $D_z$ are the kinematic acceleration terms for the Sundman parameter. Note that $D_\rho=r^3A_\rho$, $D_\theta=r^3A_\theta$ and $D_z=r^3A_z$. The kinematic acceleration terms for $s$ naturally absorb the $r^3$ term. These kinematic terms are expressed as 
 \begin{equation}
@@ -393,14 +393,14 @@ By assuming a polynomial shaping as a function of the Sundman parameter
 \end{equation}
 the thrust bound constraint would read as
 \begin{equation}
-	\underbrace{\left(u_{\mathrm{max}}\sum^{6n}_{k=0}\mathbf{p}_{r^3_k}B_{k,n}(\tau)\right)^2}_{r^6 u_{\max}^2}-\underbrace{\left(\sum^{6n-2}_{k=0}\mathbf{p}_{\rho_k}B_{k,n}(\tau)\right)^2}_{P^2_\rho}
-	-\underbrace{\left(\sum^{5n-2}_{k=0}\mathbf{p}_{\theta_k}B_{k,n}(\tau)\right)^2}_{P^2_\theta}
-	-\underbrace{\left(\sum^{4n-2}_{k=0}\mathbf{p}_{z_k}B_{k,n}(\tau)\right)^2}_{P^2_z}
+	\underbrace{\left(u_{\mathrm{max}}\sum^{6n}_{k=0}p_{r^3_k}B_{k,6n}(\tau)\right)^2}_{r^6 u_{\max}^2}-\underbrace{\left(\sum^{6n-2}_{k=0}p_{\rho_k}B_{k,6n-2}(\tau)\right)^2}_{P^2_\rho}
+	-\underbrace{\left(\sum^{5n-2}_{k=0}p_{\theta_k}B_{k,5n-2}(\tau)\right)^2}_{P^2_\theta}
+	-\underbrace{\left(\sum^{4n-2}_{k=0}p_{z_k}B_{k,4n-2}(\tau)\right)^2}_{P^2_z}
 	\geq 0.
 \end{equation}
 thus the number of non-linear inequality constraints is reduced to $12n$  and $r^6u^2_{\mathrm{max}}$ is now the highest degree term
 \begin{equation}
-	\sum^{12n}_{k=0} \mathbf{p}_kB_{k,n}(s)\geq 0,\qquad \mathbf{p}_k(\mathbf{B})\geq 0\qquad k=0\hdots 12n.
+	\sum^{12n}_{k=0} \mathbf{p}_kB_{k,12n}(s)\geq 0,\qquad \mathbf{p}_k(\mathbf{B})\geq 0\qquad k=0\hdots 12n.
 \end{equation}
 The main caveat of using the Sundman parameter as an independent variable is that a fixed-time transfer requires an additional equality constraint as
 \begin{equation}
@@ -411,7 +411,23 @@ The main caveat of using the Sundman parameter as an independent variable is tha
 \end{equation}
 where $S$ is the total transfer length in the Sundman parameter which is an additional decision variable of the problem. The integral has a closed form since $p$ and $q$ are parameterized as polynomials. 
 
-\subsection{Convex-hull }
+\subsection{Rational Bézier convex-hull property}
+
+One can notice that the control of Eq.\>\eqref{eq:sundmancontrol_arc} is the ratio of two polynomials of degree $6n-2$ and $6n$ in the Sundman parameter $s$
+\begin{equation}
+	\mathbf{u}=\dfrac{\mathbf{P}}{r^3}=\dfrac{\displaystyle\sum^{6n-2}_{j=0}\mathbf{P}_{j}B_{j,6n-2}(s)}{\displaystyle\sum^{6n}_{i=0}p_{r_i^3}B_{i,6n}(s)}=\dfrac{\displaystyle\sum^{6n}_{j=0}\bar{\mathbf{P}}_{j}B_{j,6n}(s)}{\displaystyle\sum^{6n}_{i=0}p_{r_i^3}B_{i,6n}(s)},
+\end{equation}
+where the coefficients $\mathbf{P}_j$ are elevated from degree $6n-2$ to $6n$ ($\bar{\mathbf{P}}_j$) to share the same Bernstein basis polynomials as $r^3$. Specifically, the coefficients of a polynomial of degree $k$ has the following $k+1$ coefficients
+\begin{equation}
+\bar{P}_i=\frac{i}{k+1}\,P_{i-1}+\left(1-\frac{i}{k+1}\right)P_i,\qquad i=0,\dots,k+1.
+\end{equation}
+The order has to be elevated twice in this case. Then, we define the following auxiliary control points $\mathbf{c}_i=\bar{\mathbf{P}}_i/p_{r^3_i}$ and the control ration can be expressed as
+\begin{equation}
+\mathbf{u}(s)=\sum^{6n}_{i=0}\lambda_i(s)\mathbf{c}_i,\qquad \lambda_i(s)=\dfrac{p_{r^3_i}B_{i,6n}}{\displaystyle\sum^{6n}_{j=0}p_{r^3_j}B_{j,6n}}
+\end{equation}
+which is a rational Bézier curve with control points $\mathbf{c}_i$ and weights $\lambda_i$.
+
+\textit{Lenmma 1:} By construction the weights form a partition of unity $\displaystyle\sum^{6n}_{i=0}\lambda_i(s)=1$. Since the Bernstein basis polynomials are semipositive $B_{i,6n}(s)\geq0$ in the Sundman parameter interval $s\in[0,1]$, the enforcement of positive $p_{r^3_j}>0$ gives $\sum$ 
 
 Shaping methods parameterize the spacecraft trajectory with a set of basis
 functions. Some examples are Fourier series, B\'ezier curves or B-splines. By
