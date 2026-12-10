@@ -1,0 +1,4 @@
+family,degree,n_ctrl,spans,subdivide,hull_degree,thrust_rows,free_variables,status,checks_passed,delta_v_km_s,required_peak_mm_s2,sampled_peak_mm_s2,hull_bound_mm_s2,hull_excess_percent,ipopt_iterations,wall_time_s,swept_revolutions,directory
+two-spline-quadrant,5,14,9,0,30,279,30,Solve_Succeeded,True,12.252140,0.300000,0.296490,0.300000,1.184,55,5.80,2.0251,output/sundman_families_dionysus_2031-01-02_tof1500d_rev2_mindv_cap0p30_hull/two-spline-quadrant_deg5_ctrl14_sub0
+two-spline,5,14,9,0,30,279,30,Solve_Succeeded,True,12.252140,0.300000,0.296490,0.300000,1.184,47,5.21,2.0251,output/sundman_families_dionysus_2031-01-02_tof1500d_rev2_mindv_cap0p30_hull/two-spline_deg5_ctrl14_sub0
+hpq,5,14,9,0,45,414,40,Solve_Succeeded,True,11.872641,0.300000,0.298581,0.300000,0.475,2095,335.61,,output/sundman_families_dionysus_2031-01-02_tof1500d_rev2_mindv_cap0p30_hull/hpq_deg5_ctrl14_sub0

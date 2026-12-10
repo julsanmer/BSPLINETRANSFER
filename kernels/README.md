@@ -12,6 +12,7 @@ them.
 | `de440s.bsp` | all meta-kernels | 31 MB | NAIF generic planetary ephemeris (DE440, short span) |
 | `1989ml_2028_2039.bsp` | `fasttransfer_1989ml.tm` | 275 KB | JPL Horizons SPK for asteroid 1989 ML, 2028-01-01 to 2039-01-01 |
 | `tempel1_2028_2049.bsp` | `fasttransfer_tempel1.tm` | 432 KB | JPL Horizons SPK for comet 9P/Tempel 1, 2028-01-01 to 2049-01-01 |
+| `dionysus_2028_2045.bsp` | `fasttransfer_dionysus.tm` | 385 KB | JPL Horizons SPK for asteroid 3671 Dionysus (object ID 20003671), 2028-01-01 to 2045-01-01 |
 
 Generic NAIF kernels (run from the repository root):
 
@@ -35,6 +36,13 @@ Use `COMMAND='9P'` (or the Horizons record number for Tempel 1) with
 for the comet. Horizons may ask you to pick a specific apparition record for a
 comet; if the response has no `spk` field, inspect its `result` text and add
 the record number to `COMMAND`.
+
+For 3671 Dionysus use the numbered-asteroid form `COMMAND='3671;'` (the
+semicolon selects the small body) with `STOP_TIME='2045-01-01'` and the output
+name `kernels/dionysus_2028_2045.bsp`. The SPK carries no name record, so
+`fasttransfer_dionysus.tm` maps `DIONYSUS` to object ID 20003671 in its
+`NAIF_BODY_NAME`/`NAIF_BODY_CODE` block; pass `--spice-target-name DIONYSUS`
+or the numeric ID.
 
 The meta-kernels reference these files by paths relative to the repository
 root, so run SPICE commands from there.

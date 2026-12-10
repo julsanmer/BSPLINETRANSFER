@@ -1,11 +1,79 @@
 # BSPLINETRANSFER
 
-BSPLINETRANSFER contains the Gondelach vs cylindrical B-spline comparison workflow
-used for the paper *B-spline shaping for low-thrust interplanetary rendezvous*,
-including grid campaigns, saved-solution postprocessing, and single-transfer
-examples.
+BSPLINETRANSFER is a shape-based low-thrust rendezvous toolbox. Its official
+solver is the **h-free Sundman shaping** method: a cylindrical trajectory is
+shaped with two Bezier/B-spline primitives `(p, q)` and the longitude `theta`
+in the Sundman variable `dt = R ds`, and the thrust-acceleration bound is
+certified everywhere along the transfer by a rational-Bezier convex-hull
+condition instead of being checked at nodes. The repository also keeps the
+three stages that led to it, used as seeds and references: the cylindrical
+B-spline minimum-Delta-V solver and the Gondelach hodographic benchmark from
+*B-spline shaping for low-thrust interplanetary rendezvous*, the Levi-Civita
+Pythagorean solver in physical time, and the h-based `(h, p, q, theta)`
+Sundman solver.
 
 ![Graphical abstract for B-spline shaping for low-thrust interplanetary rendezvous](docs/graphical_abstract.png)
+
+## Official solver: h-free Sundman shaping
+
+`optimizer/optimizers.py` is the two-stage pipeline. Stage one solves the
+minimum-Delta-V cylindrical B-spline; stage two reparametrizes it with
+`dt = R ds`, fits the h-free primitives to it, and solves the Sundman shaping
+problem with the hull-certified thrust bound. The default family is the
+quadrant map `z + i rho = (p + i q)^2`, so `rho = 2 p q`, `z = p^2 - q^2`,
+`R = p^2 + q^2`: the physical half-plane `rho > 0` is the open quadrant
+`p, q > 0`, and a lower bound `sqrt(rho_min / 2)` on every `p` and `q` control
+certifies `rho >= rho_min` by the convex-hull property with no extra
+constraint rows. Default parameterization is degree 5 with 14 controls (see
+the refinement study in [`docs/hfree_earth_mars.md`](docs/hfree_earth_mars.md)).
+
+Earth-Mars, SPICE ephemeris (download the kernels first, see
+[`kernels/README.md`](kernels/README.md)):
+
+```bash
+python -m optimizer.optimizers --ephemeris spice --departure-date 2028-06-24 --tof-days 460 --spice-target-name "MARS BARYCENTER" --n-rev 1 --quiet
+```
+
+Earth-Dionysus, same pipeline with the asteroid meta-kernel:
+
+```bash
+python -m optimizer.optimizers --ephemeris spice --departure-date 2031-01-02 --tof-days 1500 --spice-meta-kernel kernels/fasttransfer_dionysus.tm --spice-target-name DIONYSUS --n-rev 2 --quiet
+```
+
+Options: `--pythagorean-mode min-peak|min-dv|energy` (minimum certified peak
+is the default; `min-dv` takes an optional cap through the second-stage
+solver, `energy` caps at the B-spline peak), `--pythagorean-degree`,
+`--pythagorean-n-ctrl`, `--subdivide` (hull refinement, useful in capped
+minimum-Delta-V runs), `--thrust-enforcement hull|grid|none`, and
+`--pythagorean-family two-spline-quadrant|two-spline|ks|hpq` to switch the
+second stage to the base map `rho = p^2 - q^2`, the Kustaanheimo-Stiefel
+family, or the earlier h-based solver. Add `--prepare-only` to stop after the
+seed.
+
+The output directory holds the B-spline stage (`bspline_delta_v_solution.npz`,
+`pythagorean_sundman_seed.json`) and the second stage in `hfree_sundman/`
+(`solution.json`, `trajectory.csv`). A run is a success when `status` is
+`Solve_Succeeded` or `Solved_To_Acceptable_Level` and
+`numerical_checks_passed` is true; compare `delta_v_reference_km_s`,
+`required_peak_acceleration_mm_s2` and the hull bound, not IPOPT's objective.
+
+The second stage can also be run on its own from a saved B-spline trajectory,
+and several families can be compared from one shared seed:
+
+```bash
+python -m optimizer.sundman_hull_families --ephemeris spice --departure-date 2028-06-24 --tof-days 460 --n-rev 1 --degree 5 --n-ctrl 14 --seed-trajectory output/bspline_to_hfree_sundman/bspline_delta_v_solution.npz --quiet
+```
+
+```bash
+python experiments/compare_sundman_families.py --departure-date 2028-06-24 --tof-days 460 --n-rev 1 --mode min-peak --configs two-spline-quadrant:5:14 two-spline:5:14 hpq:5:14 --output output/sundman_families_mars_example
+```
+
+Plots: `experiments/plot_two_spline_case.py` (six-panel summary of one
+solution), `experiments/plot_transfer_3d.py` (3D view with the body orbits),
+`experiments/plot_refinement_study.py` (degree/controls/subdivision grids).
+Reproduction guides with saved tables and figures:
+[`docs/hfree_earth_mars.md`](docs/hfree_earth_mars.md) and
+[`docs/hfree_dionysus.md`](docs/hfree_dionysus.md).
 
 ## Single-Transfer Notebook
 
@@ -41,10 +109,11 @@ python -m pip install -r requirements-notebook.txt
 jupyter lab notebooks/simple_mars_trajectory_examples.ipynb
 ```
 
-## Pythagorean 3D thrust certificate
+## Earlier stages: Levi-Civita in physical time and h-based Sundman
 
-The quadratic 3D demonstration optimizes clamped B-splines for the four
-Pythagorean primitives `(h, p, q, theta)`. With five control points and degree
+These two solvers precede the h-free method and remain available as
+references. The physical-time Levi-Civita solver optimizes clamped B-splines
+for the four Pythagorean primitives `(h, p, q, theta)`. With five control points and degree
 two it has three spans and one free control point per primitive after endpoint
 position and velocity elimination:
 
@@ -83,48 +152,25 @@ moves between 0.2973 and 0.3066 mm/s^2 across factors from 1.001 to 20, and
 some factors hit the iteration limit. Treat a single solve as an upper bound
 and sweep the factor when the peak itself is the reported quantity.
 
-### B-spline Delta-V to Sundman continuation
+### h-based Sundman solver
 
-`optimizer/optimizers.py` connects the nominal minimum-Delta-V cylindrical
-B-spline solver to the Pythagorean Sundman solver. It solves the B-spline first,
-computes the Sundman coordinate `s(t) = integral(dt/R)`, fits `(h,p,q,theta)`
-while preserving the endpoint states exactly, and uses the B-spline peak
-acceleration to initialize the Sundman peak variable:
-
-```bash
-python -m optimizer.optimizers \
-  --ephemeris spice \
-  --departure-date 2028-06-24 \
-  --tof-days 460 \
-  --spice-target-name "MARS BARYCENTER" \
-  --n-rev 1 \
-  --quiet
-```
-
-Add `--prepare-only` to write the fitted continuation seed without running the
-second optimization. The output directory contains
-`pythagorean_sundman_seed.json`, the source B-spline arrays, and—unless preparation
-only was requested—the normal Sundman solution artifacts.
-
-The Sundman solver also provides a hybrid endpoint formulation. Theta and its
-rate remain analytically eliminated, while the endpoint controls of `h,p,q`
-are free and physical `rho,z,rho_dot,z_dot` conditions are imposed as nonlinear
-equalities. Endpoint gauge normalization fixes `p^2 + q^2 = 1` but leaves its
-derivative free:
+The same pipeline runs the h-based `(h, p, q, theta)` Sundman solver
+(`optimizer/pythagorean_3d_sundman.py`) when asked for it. It uses the same
+B-spline seed, the Sundman coordinate `s(t) = integral(dt/R)`, exact endpoint
+elimination, and the B-spline peak to initialize the peak variable; the
+solution goes to `<output>/pythagorean_sundman`:
 
 ```bash
-python -m optimizer.optimizers \
-  --pythagorean-mode min-peak \
-  --endpoint-formulation physical-equality \
-  --quiet
+python -m optimizer.optimizers --ephemeris spice --departure-date 2028-06-24 --tof-days 460 --spice-target-name "MARS BARYCENTER" --n-rev 1 --pythagorean-family hpq --quiet
 ```
 
-Use `--endpoint-formulation primitive-elimination` for the original fully
-eliminated primitive endpoint conditions.
+Its hull degree is `9n` against `6n` for the h-free families at the same
+spline degree `n`, and it carries one more primitive; the h-free solver is the
+recommended default.
 
-## Active Scenario
+## Gondelach vs B-spline comparison campaign
 
-Run the four kept comparison cases:
+The earlier study. Run the four kept comparison cases:
 
 ```bash
 python experiments/compare_gondelach_fig2_fig3_bspline10.py --case mars --dep-step 20 --tof-step 20
@@ -200,26 +246,29 @@ The compactor verifies each ZIP before removing its source CSVs and skips
 groups with files modified in the past hour by default. Archived CSVs can be
 restored with standard ZIP tools if another script needs their original paths.
 
-## Active Layout
+## Layout
 
 ```text
 BSPLINETRANSFER/
-├── experiments/
-│   ├── compare_gondelach_fig2_fig3_bspline10.py
-│   ├── postprocess_compare_gondelach_plots.py
-│   ├── reproduce_gondelach_fig2.py
-│   ├── reproduce_gondelach_fig2_bspline_cylindrical.py
-│   └── reproduce_gondelach_fig3.py
 ├── optimizer/
-│   ├── canonical_units.py
-│   ├── helpers_Bspline.py
-│   ├── oneill_nelder_mead.py
-│   ├── optimization_Bspline_freetf.py
-│   ├── orbit_utils.py
-│   └── targets.py
+│   ├── optimizers.py                  two-stage pipeline (official entry point)
+│   ├── sundman_hull_families.py       h-free Sundman families (official solver)
+│   ├── pythagorean_3d_sundman.py      h-based Sundman solver (reference)
+│   ├── pythagorean_3d_bernstein.py    Levi-Civita solver in physical time, SPICE setup
+│   ├── pythagorean_3d_grid.py         same with node-wise thrust limiting
+│   ├── planar_cubic_bernstein.py      Bernstein algebra and spline bases
+│   ├── optimization_Bspline_freetf.py cylindrical B-spline minimum-Delta-V solver
+│   ├── helpers_Bspline.py, orbit_utils.py, targets.py, canonical_units.py
+│   ├── hodographic_ipopt.py, oneill_nelder_mead.py   Gondelach benchmark
+├── experiments/
+│   ├── compare_sundman_families.py, plot_two_spline_case.py, plot_transfer_3d.py,
+│   │   plot_refinement_study.py, pareto_epsilon_constraint.py, run_sundman_continuation_grid.py
+│   ├── compare_gondelach_fig2_fig3_bspline10.py and the reproduce_/postprocess_ scripts
+│   ├── reference_metrics.py, spice_ephemeris.py
+├── docs/            reproduction guides and saved results
+├── kernels/         SPICE meta-kernels (binary kernels downloaded separately)
+├── tests/
 ├── notebooks/
-│   ├── mercury_quick_porkchop.ipynb
-│   └── simple_mars_trajectory_examples.ipynb
 ├── utils/
 └── output/
 ```
@@ -234,8 +283,10 @@ Core runtime dependencies are NumPy, SciPy, CasADi, and Matplotlib.
 
 ## Optimizer Scope
 
-The public `optimizer/` directory contains only the cylindrical B-spline
-implementation and the supporting units, orbit, target, and O'Neill
-Nelder-Mead modules used for the experiments in *B-spline shaping for
-low-thrust interplanetary rendezvous*. Exploratory Radau and indirect
-optimizers are not part of the public repository.
+The `optimizer/` directory contains the official h-free Sundman solver and
+pipeline, the two earlier Pythagorean stages kept as references (Levi-Civita
+in physical time and the h-based Sundman solver), the cylindrical B-spline
+minimum-Delta-V solver that seeds them, and the Gondelach hodographic
+benchmark with its supporting units, orbit, target, and O'Neill Nelder-Mead
+modules. Exploratory Radau, MEE and indirect optimizers are not part of the
+repository.

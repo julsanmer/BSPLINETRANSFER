@@ -1,10 +1,24 @@
-"""Continuation from minimum-Delta-V cylindrical B-splines to Sundman shaping.
+"""Official two-stage pipeline: minimum-Delta-V cylindrical B-spline, then
+h-free Sundman shaping with a certified thrust bound.
 
-The pipeline first solves the nominal fixed-time cylindrical B-spline problem,
-then reparametrizes that trajectory with ``dt = R ds`` and fits the four
-Pythagorean primitives ``(h, p, q, theta)``.  The fitted controls, Sundman arc
-length, and the B-spline peak acceleration are written to a seed JSON accepted
-by :mod:`optimizer.pythagorean_3d_sundman`.
+Stage one solves the nominal fixed-time cylindrical B-spline problem.  Stage
+two reparametrizes that trajectory with ``dt = R ds`` and solves the Sundman
+shaping problem with the family selected by ``--pythagorean-family``:
+
+``two-spline-quadrant`` (default)
+    h-free map ``z + i rho = (p + i q)^2`` (``rho = 2 p q``); ``rho > 0`` is the
+    open quadrant ``p, q > 0`` and is certified by simple bounds on the controls.
+    Solved by :mod:`optimizer.sundman_hull_families`; output in
+    ``<output>/hfree_sundman``.
+``two-spline``, ``ks``
+    The other h-free families of the same module.
+``hpq``
+    The earlier h-based solver :mod:`optimizer.pythagorean_3d_sundman` with the
+    four primitives ``(h, p, q, theta)``; output in ``<output>/pythagorean_sundman``.
+
+In every case the B-spline trajectory, the fitted ``(h, p, q, theta)`` seed, the
+Sundman arc length and the B-spline peak acceleration are written to the output
+directory first, so a run can be resumed or reseeded.
 
 Run from the repository root, for example::
 
@@ -37,6 +51,7 @@ from optimizer.pythagorean_3d_bernstein import (
     primitive_endpoint_data,
 )
 from optimizer.pythagorean_3d_sundman import solve as solve_sundman
+from optimizer import sundman_hull_families
 from utils.utils import rv2mee
 
 
@@ -222,8 +237,15 @@ def build_parser():
     parser.add_argument("--linear-solver", default="mumps")
     parser.add_argument("--coinhsl-library", default=None)
 
-    parser.add_argument("--pythagorean-n-ctrl", type=int, default=10)
-    parser.add_argument("--pythagorean-degree", type=int, default=9)
+    parser.add_argument("--pythagorean-family",
+                        choices=("two-spline-quadrant", "two-spline", "ks", "hpq"),
+                        default="two-spline-quadrant",
+                        help="Second-stage Sundman solver: the h-free quadrant map "
+                             "rho = 2 p q (official default), the h-free map "
+                             "rho = p^2 - q^2, the KS family, or the h-based "
+                             "(h, p, q, theta) solver")
+    parser.add_argument("--pythagorean-n-ctrl", type=int, default=14)
+    parser.add_argument("--pythagorean-degree", type=int, default=5)
     parser.add_argument("--pythagorean-mode",
                         choices=("min-peak", "energy", "min-dv"),
                         default="min-peak")
@@ -250,7 +272,7 @@ def build_parser():
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--show-plots", action="store_true")
     parser.add_argument("--quiet", action="store_true")
-    parser.add_argument("--output", type=Path, default=Path("output/bspline_to_pythagorean_sundman"))
+    parser.add_argument("--output", type=Path, default=Path("output/bspline_to_hfree_sundman"))
     return parser
 
 
@@ -359,6 +381,8 @@ def run(args):
     print(f"Continuation seed: {seed_path.resolve()}")
     if args.prepare_only:
         return {"bspline": source, "seed": str(seed_path), "fit": diagnostics}
+    if args.pythagorean_family != "hpq":
+        return solve_hfree_family(args, reference_peak)
 
     sundman_args = SimpleNamespace(
         mode=args.pythagorean_mode,
@@ -404,6 +428,42 @@ def run(args):
         _spice_context=getattr(args, "_spice_context", None),
     )
     return solve_sundman(sundman_args)
+
+
+HFREE_FORWARDED_ARGUMENTS = (
+    "ephemeris", "departure_date", "tof_days", "spice_meta_kernel",
+    "spice_target_name", "n_rev", "orbit_arc_samples", "mu", "r0", "rf", "phi0",
+    "phif", "rdot0", "rdotf", "phidot0", "phidotf", "theta_dot0", "theta_dotf",
+    "theta_final", "tof", "peak_init_factor", "rho_min", "r_min", "arc_min",
+    "subdivide", "quadrature", "samples", "thrust_enforcement",
+    "constraint_nodes_per_span", "quiet",
+)
+
+
+def solve_hfree_family(args, reference_peak):
+    """Second stage with an h-free family of ``optimizer.sundman_hull_families``.
+
+    The family fits its own primitives to the saved minimum-Delta-V B-spline
+    trajectory and starts its peak variable from the B-spline peak, exactly as
+    ``experiments/compare_sundman_families.py`` seeds it.  The solution is
+    written to ``<output>/hfree_sundman``.
+    """
+    family_args = sundman_hull_families.build_parser().parse_args([])
+    for key in HFREE_FORWARDED_ARGUMENTS:
+        setattr(family_args, key, getattr(args, key))
+    family_args.family = args.pythagorean_family
+    family_args.degree = args.pythagorean_degree
+    family_args.n_ctrl = args.pythagorean_n_ctrl
+    family_args.mode = args.pythagorean_mode
+    family_args.max_iter = args.pythagorean_max_iter
+    family_args.u_max = reference_peak if args.pythagorean_mode == "energy" else None
+    family_args.seed_trajectory = args.output / "bspline_delta_v_solution.npz"
+    family_args.initial_peak_bound = reference_peak
+    family_args.initial_solution = getattr(args, "pythagorean_initial_solution", None)
+    family_args.output = args.output / "hfree_sundman"
+    family_args._spice_context = getattr(args, "_spice_context", None)
+    sundman_hull_families.validate(family_args)
+    return sundman_hull_families.solve(family_args)
 
 
 def main():

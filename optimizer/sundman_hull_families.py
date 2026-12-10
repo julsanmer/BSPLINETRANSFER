@@ -1,11 +1,13 @@
-"""Alternative Sundman shaping families with the rational-Bezier hull bound.
+"""h-free Sundman shaping families with the rational-Bezier hull bound.
 
-``optimizer.pythagorean_3d_sundman`` shapes four primitives ``(h, p, q, theta)``.
-This module keeps everything else from that solver -- the Sundman variable
-``dt = R ds``, the exact Bernstein transfer-time constraint, the analytic
-endpoint elimination, and the coefficient-wise hull condition
-``||P_i||^2 <= u_max^2 W_i^2`` with ``W = R^3`` -- and only swaps the primitive
-map.  Two families are available.
+This is the official second-stage solver of the repository (see
+``optimizer.optimizers``).  ``optimizer.pythagorean_3d_sundman`` shapes four
+primitives ``(h, p, q, theta)``; this module keeps everything else from that
+solver -- the Sundman variable ``dt = R ds``, the exact Bernstein transfer-time
+constraint, the analytic endpoint elimination, and the coefficient-wise hull
+condition ``||P_i||^2 <= u_max^2 W_i^2`` with ``W = R^3`` -- and drops ``h``,
+shaping the meridional plane with two primitives.  Three families are
+available; ``two-spline-quadrant`` is the default.
 
 ``two-spline``  (primitives ``p, q, theta``)
     ``rho + i z = (p + i q)^2``, so ``rho = p^2 - q^2``, ``z = 2 p q`` and
@@ -45,6 +47,7 @@ spline space reaches a different set of trajectories.
 
 Run from the repository root, for example::
 
+    python -m optimizer.sundman_hull_families --quiet
     python -m optimizer.sundman_hull_families --family two-spline --quiet
 """
 
@@ -1011,7 +1014,7 @@ def solve(args):
 def build_parser():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--family", choices=tuple(FAMILIES), default="two-spline")
+    parser.add_argument("--family", choices=tuple(FAMILIES), default="two-spline-quadrant")
     parser.add_argument("--fibre", choices=("free", "fixed"), default="free",
                         help="ks only: free or fixed endpoint fibre variables")
     parser.add_argument("--revolution-lock", action="store_true",

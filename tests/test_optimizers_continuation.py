@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import tempfile
 import unittest
@@ -6,7 +8,9 @@ from pathlib import Path
 import numpy as np
 
 from optimizer.optimizers import (
+    build_parser,
     fit_pythagorean_sundman_seed,
+    run,
     write_continuation_seed,
 )
 from optimizer.planar_cubic_bernstein import spline_basis
@@ -90,6 +94,25 @@ class BsplineToPythagoreanContinuationTests(unittest.TestCase):
         np.testing.assert_allclose(payload["control_coefficients_h_p_q_theta"], controls)
         self.assertAlmostEqual(payload["sundman_arc_length"], arc)
         self.assertEqual(payload["initial_peak_acceleration_bound"], 0.02)
+
+
+class OfficialPipelineTests(unittest.TestCase):
+    def test_default_second_stage_is_the_hfree_quadrant_family(self):
+        with tempfile.TemporaryDirectory() as directory:
+            args = build_parser().parse_args([
+                "--bspline-n-ctrl", "7", "--bspline-degree", "3",
+                "--pythagorean-degree", "2", "--pythagorean-n-ctrl", "5",
+                "--quiet", "--output", directory])
+            self.assertEqual(args.pythagorean_family, "two-spline-quadrant")
+            with contextlib.redirect_stdout(io.StringIO()):
+                summary = run(args)
+            solution = Path(directory) / "hfree_sundman" / "solution.json"
+            self.assertTrue(solution.exists())
+            self.assertTrue((Path(directory) / "bspline_delta_v_solution.npz").exists())
+        self.assertEqual(summary["family"], "two-spline-quadrant")
+        self.assertIn(summary["status"], ("Solve_Succeeded", "Solved_To_Acceptable_Level"))
+        self.assertTrue(summary["numerical_checks_passed"])
+        self.assertAlmostEqual(summary["control_floor"], np.sqrt(0.5 * 0.1))
 
 
 if __name__ == "__main__":

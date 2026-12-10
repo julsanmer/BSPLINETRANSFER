@@ -10,10 +10,7 @@ from experiments.reproduce_gondelach_fig2_bspline_cylindrical import (
 )
 from experiments.run_bspline_variant_analysis import config_run_id, variant_tag
 from optimizer.helpers_Bspline import build_bspline_matrices
-from optimizer.optimization_Bspline_freetf import (
-    solve_free_tf_cartesian_bspline,
-    solve_free_tf_cylindrical_bspline,
-)
+from optimizer.optimization_Bspline_freetf import solve_free_tf_cylindrical_bspline
 
 
 REMOVED_PARAMETERS = {
@@ -26,13 +23,9 @@ REMOVED_PARAMETERS = {
 
 
 class BsplineNominalInterfaceTests(unittest.TestCase):
-    def test_solvers_expose_only_the_nominal_delta_v_formulation(self) -> None:
-        for solver in (
-            solve_free_tf_cartesian_bspline,
-            solve_free_tf_cylindrical_bspline,
-        ):
-            parameters = set(inspect.signature(solver).parameters)
-            self.assertFalse(REMOVED_PARAMETERS & parameters)
+    def test_solver_exposes_only_the_nominal_delta_v_formulation(self) -> None:
+        parameters = set(inspect.signature(solve_free_tf_cylindrical_bspline).parameters)
+        self.assertFalse(REMOVED_PARAMETERS & parameters)
 
     def test_basis_uses_exactly_the_requested_control_points(self) -> None:
         matrices = build_bspline_matrices(n_ctrl=8, degree=3, n_fine=21)

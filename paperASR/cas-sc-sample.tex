@@ -30,8 +30,11 @@
 \usepackage[short]{optidef}
 
 \usepackage{graphicx}
+\usepackage{amsthm}
 \usepackage{float}
 \usepackage[section]{placeins}
+\newtheorem{lemma}{Lemma}
+
 
 \renewcommand{\topfraction}{0.9}
 \renewcommand{\bottomfraction}{0.8}
@@ -427,57 +430,31 @@ The order has to be elevated twice in this case. Then, we define the following a
 \end{equation}
 which is a rational Bézier curve with control points $\mathbf{c}_i$ and weights $\lambda_i$.
 
-\textit{Lenmma 1:} By construction the weights form a partition of unity $\displaystyle\sum^{6n}_{i=0}\lambda_i(s)=1$. Since the Bernstein basis polynomials are semipositive $B_{i,6n}(s)\geq0$ in the Sundman parameter interval $s\in[0,1]$, the enforcement of positive $p_{r^3_j}>0$ gives $\sum$ 
+\begin{lemma}
+	Let the coefficients satisfy $p_{r^3_j}>0$ for $j=0,\ldots,6n$. Then, for all
+	$s\in[0,1]$, the control $\mathbf{u}(s)$ lies in the convex hull of the auxiliary
+	control points $\{\mathbf{c}_0,\ldots,\mathbf{c}_{6n}\}$. Consequently, the
+	conditions $\lVert\mathbf{c}_i\rVert\leq u_{\max}$, $i=0,\ldots,6n$, are
+	sufficient to guarantee $\lVert\mathbf{u}(s)\rVert\leq u_{\max}$ on $[0,1]$.
+\end{lemma}
+\begin{proof}
+	The weights form a partition of unity, $\sum_{i=0}^{6n}\lambda_i(s)=1$, by
+	construction. Since the Bernstein basis polynomials are nonnegative,
+	$B_{i,6n}(s)\geq0$ for $s\in[0,1]$, and the coefficients $p_{r^3_j}$ are
+	positive, the denominator of $\lambda_i$ does not vanish and
+	$\lambda_i(s)\geq0$. Hence $\mathbf{u}(s)=\sum_{i}\lambda_i(s)\mathbf{c}_i$ is a
+	convex combination of the points $\mathbf{c}_i$. The triangle inequality then
+	gives
+	\begin{equation*}
+		\lVert\mathbf{u}(s)\rVert
+		=\Big\lVert\sum_{i=0}^{6n}\lambda_i(s)\mathbf{c}_i\Big\rVert
+		\leq\sum_{i=0}^{6n}\lambda_i(s)\lVert\mathbf{c}_i\rVert
+		\leq u_{\max}\sum_{i=0}^{6n}\lambda_i(s)=u_{\max},
+		\qquad s\in[0,1].
+	\end{equation*}
+\end{proof}
 
-Shaping methods parameterize the spacecraft trajectory with a set of basis
-functions. Some examples are Fourier series, B\'ezier curves or B-splines. By
-parameterizing the trajectory, the dynamics and the boundary conditions can be
-satisfied by design. In this work, polynomial shaping (e.g. B\'ezier curves,
-B-splines, etc.) is analyzed. Let us parameterize the cylindrical coordinates as
-\begin{equation}
-	\mathbf{q}(\tau)=\sum^{n_c}_{i=1}\mathbf{c}_i B_i(\tau),\qquad\tau\in[0,1],
-	\label{eq:shaping}
-\end{equation}
-where $B_i$ are polynomial basis functions, $\mathbf{c}_i$ are control points,
-and $\tau$ is the curve parameter. Throughout this section $\tau=(t-t_0)/T$ is
-the normalized time; Section~\ref{sec:sundman} replaces it by a normalized
-Sundman arc, and everything below carries over with the corresponding
-change of the endpoint rates. With that parameterization, the derivatives of the
-cylindrical coordinates are
-\begin{equation}
-	\mathbf{q}'(\tau)=\sum^{n_c}_{i=1}\mathbf{c}_i B_i'(\tau),\quad\quad
-	\mathbf{q}''(\tau)=\sum^{n_c}_{i=1}\mathbf{c}_i B_i''(\tau),
-\end{equation}
-where primes denote derivatives with respect to $\tau$, and the physical-time
-derivatives follow from the chain rule,
-$\dot{\mathbf q}=\mathbf q'/T$ and $\ddot{\mathbf q}=\mathbf q''/T^2$. Then,
-the required control acceleration $\mathbf{u}$ can be obtained from the inverse dynamics of
-Problem~\eqref{prob:main} as
-\begin{equation}
-	\mathbf{u}
-	=
-	\begin{bmatrix}
-		u_\rho\\
-		u_\theta\\
-		u_z
-	\end{bmatrix}
-	=
-	\dfrac{1}{r^3}\begin{bmatrix}
-		r^3(\ddot{\rho}-\rho\dot{\theta}^{2})+\mu\rho\\[1mm]
-		r^3(2\dot{\rho}\dot{\theta}+\rho\ddot{\theta})\\[1mm]
-		r^3\ddot{z}+\mu z
-	\end{bmatrix}=\dfrac{1}{r^3}
-	\begin{bmatrix}
-		P_\rho\\[1mm]
-		P_\theta\\[1mm]
-		P_z
-	\end{bmatrix},
-	\label{eq:flatness2}
-\end{equation}
-so that the control is a rational function of the shaped coordinates and
-their first two derivatives. This is the flatness property of the low-thrust cylindrical
-dynamics. No integration is required and the control is uniquely determined by
-the trajectory shape.
+\subsection{Finite dimensional program with certified thrust bounds}
 
 In this work the basis functions $B_i$ are those of a clamped B-spline of
 degree $n$. On each knot span the shaped coordinates are polynomials of

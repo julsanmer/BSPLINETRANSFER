@@ -29,6 +29,8 @@ summary = json.loads((directory / "solution.json").read_text())
 MAPS = {"two-spline": "h-free (ρ = p² − q²)",
         "two-spline-quadrant": "h-free quadrant (ρ = 2pq)"}
 family = summary.get("family")
+raw_target = str(summary["parameters"].get("spice_target_name") or "target")
+target_label = raw_target.replace(" BARYCENTER", "").title()
 if family not in MAPS:
     raise SystemExit("this script plots two-spline and two-spline-quadrant solutions")
 data = np.genfromtxt(directory / "trajectory.csv", delimiter=",", names=True)
@@ -72,7 +74,7 @@ ax.plot(0, 0, "o", color="#eda100", ms=9)
 ax.plot(x[0], y[0], "o", color=INK, ms=7)
 ax.plot(x[-1], y[-1], "s", color=INK, ms=7)
 ax.annotate("Earth", (x[0], y[0]), textcoords="offset points", xytext=(-44, -4))
-ax.annotate("Mars", (x[-1], y[-1]), textcoords="offset points", xytext=(8, 8))
+ax.annotate(target_label, (x[-1], y[-1]), textcoords="offset points", xytext=(8, 8))
 ax.set_aspect("equal")
 ax.set(xlabel="x (AU)", ylabel="y (AU)", title="Trajectory in the ecliptic plane")
 ax.legend(loc="lower left", fontsize=9)

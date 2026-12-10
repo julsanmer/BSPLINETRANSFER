@@ -232,3 +232,115 @@ recovering. The variable bounds certify the same floor but do not replace that
 effect, and keeping both is not uniformly better either (439 iterations against
 69 for degree 3, 14 controls, one subdivision). Iteration counts between the
 two maps are path noise in both directions; the optimum is the same.
+
+## Official pipeline run
+
+The same transfer through the two-stage pipeline with its defaults
+(`two-spline-quadrant`, degree 5, 14 controls, min-peak, hull enforcement;
+stage-one B-spline with 10 controls of degree 5):
+
+```bash
+.venv_plot/bin/python -m optimizer.optimizers --ephemeris spice --departure-date 2028-06-24 --tof-days 460 --spice-target-name "MARS BARYCENTER" --n-rev 1 --quiet --output output/official_pipeline_mars_2028-06-24_tof460d_rev1_quadrant_deg5_ctrl14_minpeak
+```
+
+Result in `<output>/hfree_sundman/solution.json`: `Solve_Succeeded`, checks
+pass, certified peak 0.266504 mm/s², dV 9.860234 km/s, 104 iterations, 2.4 s,
+minimum rho 0.919 AU, control floor 0.2236 (never active). Identical to the
+`two-spline-quadrant:5:14:0` row of the comparison script above, which seeds
+from a 7-control cubic B-spline: the h-free solve does not depend on the
+stage-one resolution for this cell.
+
+## Refinement study: degree, controls and subdivision (quadrant map)
+
+Minimum-peak solves of the same transfer (2028-06-24, 460 d, N = 1) with the
+`two-spline-quadrant` family over degree 3, 5, 7, 9; 10, 14, 18, 22 controls;
+hull subdivision 0, 1, 2 (48 cells, IPOPT cap 2500 iterations, bounds-only
+`rho` floor). Shared seed as above (dV 6.3879 km/s, peak 1.7671 mm/s²).
+
+```bash
+.venv_plot/bin/python experiments/compare_sundman_families.py \
+  --departure-date 2028-06-24 --tof-days 460 --n-rev 1 --mode min-peak --thrust-enforcement hull \
+  --configs two-spline-quadrant:3:10:0 two-spline-quadrant:3:10:1 ... two-spline-quadrant:9:22:2 \
+  --output output/refinement_mars_2028-06-24_tof460d_rev1_quadrant_minpeak_hull
+```
+
+(The full 48-entry `--configs` list is every `family:degree:n_ctrl:subdivide`
+combination above; it is saved in `command.txt` of the output directory.)
+Figure and table: `docs/results/hfree_earth_mars/quadrant_refinement_minpeak.png`,
+`docs/results/hfree_earth_mars/quadrant_refinement_minpeak.csv`, drawn with
+
+```bash
+.venv_plot/bin/python experiments/plot_refinement_study.py \
+  output/refinement_mars_2028-06-24_tof460d_rev1_quadrant_minpeak_hull \
+  --output docs/results/hfree_earth_mars/quadrant_refinement_minpeak.png
+```
+
+| Degree | Controls | Spans | Subdivide | Thrust rows | Status | Certified peak (mm/s²) | dV (km/s) | Iterations | Wall (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3 | 10 | 7 | 0 | 133 | ok | 0.326572 | 9.769156 | 50 | 0.31 |
+| 3 | 10 | 7 | 1 | 266 | ok | 0.326572 | 9.769156 | 36 | 0.29 |
+| 3 | 10 | 7 | 2 | 532 | ok | 0.326572 | 9.769154 | 565 | 4.92 |
+| 3 | 14 | 11 | 0 | 209 | ok | 0.287184 | 10.055941 | 2312 | 24.89 |
+| 3 | 14 | 11 | 1 | 418 | ok | 0.287181 | 10.058679 | 69 | 0.83 |
+| 3 | 14 | 11 | 2 | – | max-iter | – | – | – | 40.88 |
+| 3 | 18 | 15 | 0 | 285 | ok | 0.277080 | 9.973149 | 173 | 2.42 |
+| 3 | 18 | 15 | 1 | 570 | ok | 0.277071 | 9.974174 | 1027 | 33.36 |
+| 3 | 18 | 15 | 2 | 1140 | ok | 0.277066 | 9.974639 | 589 | 28.01 |
+| 3 | 22 | 19 | 0 | – | max-iter | – | – | – | 49.97 |
+| 3 | 22 | 19 | 1 | – | max-iter | – | – | – | 120.13 |
+| 3 | 22 | 19 | 2 | – | max-iter | – | – | – | 854.67 |
+| 5 | 10 | 5 | 0 | 155 | ok | 0.281042 | 9.914811 | 35 | 0.46 |
+| 5 | 10 | 5 | 1 | 310 | ok | 0.280045 | 9.938943 | 59 | 0.69 |
+| 5 | 10 | 5 | 2 | 620 | ok | 0.279617 | 9.956083 | 139 | 1.66 |
+| 5 | 14 | 9 | 0 | 279 | ok | 0.266504 | 9.860234 | 104 | 2.42 |
+| 5 | 14 | 9 | 1 | 558 | ok | 0.266304 | 9.864283 | 137 | 3.54 |
+| 5 | 14 | 9 | 2 | 1116 | ok | 0.266249 | 9.865384 | 1085 | 34.68 |
+| 5 | 18 | 13 | 0 | – | max-iter | – | – | – | 84.26 |
+| 5 | 18 | 13 | 1 | – | max-iter | – | – | – | 214.91 |
+| 5 | 18 | 13 | 2 | – | max-iter | – | – | – | 138.59 |
+| 5 | 22 | 17 | 0 | 527 | ok | 0.264405 | 10.104726 | 185 | 8.61 |
+| 5 | 22 | 17 | 1 | – | max-iter | – | – | – | 287.34 |
+| 5 | 22 | 17 | 2 | – | max-iter | – | – | – | 228.69 |
+| 7 | 10 | 3 | 0 | 129 | ok | 0.282859 | 10.178260 | 35 | 0.65 |
+| 7 | 10 | 3 | 1 | 258 | ok | 0.279902 | 10.171169 | 65 | 0.97 |
+| 7 | 10 | 3 | 2 | 516 | ok | 0.279214 | 10.178817 | 74 | 1.21 |
+| 7 | 14 | 7 | 0 | 301 | ok | 0.267718 | 9.715065 | 80 | 2.95 |
+| 7 | 14 | 7 | 1 | 602 | ok | 0.267459 | 9.706743 | 347 | 12.52 |
+| 7 | 14 | 7 | 2 | 1204 | ok | 0.267372 | 9.708005 | 418 | 18.55 |
+| 7 | 18 | 11 | 0 | 473 | ok | 0.265148 | 9.890142 | 342 | 23.58 |
+| 7 | 18 | 11 | 1 | – | max-iter | – | – | – | 193.74 |
+| 7 | 18 | 11 | 2 | 1892 | ok | 0.265034 | 9.897411 | 343 | 34.68 |
+| 7 | 22 | 15 | 0 | 645 | ok | 0.264677 | 10.070086 | 689 | 63.55 |
+| 7 | 22 | 15 | 1 | – | max-iter | – | – | – | 583.41 |
+| 7 | 22 | 15 | 2 | – | max-iter | – | – | – | 453.02 |
+| 9 | 10 | 1 | 0 | 55 | ok | 0.295502 | 10.005619 | 34 | 0.75 |
+| 9 | 10 | 1 | 1 | 110 | ok | 0.283620 | 10.185793 | 36 | 0.79 |
+| 9 | 10 | 1 | 2 | 220 | ok | 0.280064 | 10.173064 | 35 | 0.82 |
+| 9 | 14 | 5 | 0 | 275 | ok | 0.268466 | 9.628293 | 762 | 27.76 |
+| 9 | 14 | 5 | 1 | 550 | ok | 0.268088 | 9.642680 | 154 | 6.97 |
+| 9 | 14 | 5 | 2 | 1100 | ok | 0.267937 | 9.651913 | 105 | 5.83 |
+| 9 | 18 | 9 | 0 | 495 | ok | 0.265735 | 9.805125 | 248 | 22.73 |
+| 9 | 18 | 9 | 1 | – | max-iter | – | – | – | 251.87 |
+| 9 | 18 | 9 | 2 | – | max-iter | – | – | – | 331.53 |
+| 9 | 22 | 13 | 0 | 715 | ok | 0.264894 | 9.955722 | 296 | 51.96 |
+| 9 | 22 | 13 | 1 | – | max-iter | – | – | – | 1100.81 |
+| 9 | 22 | 13 | 2 | – | max-iter | – | – | – | 626.28 |
+
+Findings:
+
+- The certified peak converges from 0.3266 mm/s² (degree 3, 10 controls) to
+  0.2644 mm/s² (degree 5, 22 controls); every solved cell with 18 or more
+  controls and degree 5 or higher is within 0.001 mm/s² of that floor, and
+  degree 5 with 14 controls is within 1 %.
+- Subdivision does not change the minimum-peak objective (the hull bound is
+  attained at the optimum, hull excess 0 in every solved row); it only adds
+  rows and iterations. Use it for capped minimum-Delta-V runs, where the hull
+  excess is nonzero.
+- Delta-V is not optimized in this mode and scatters by about 0.5 km/s across
+  cells (9.63 to 10.19 km/s).
+- Reliability falls with the number of controls: 12/12 solved at 10 controls,
+  11/12 at 14, 6/12 at 18, 3/12 at 22; all failures are
+  `Maximum_Iterations_Exceeded`, and no subdivision-0 cell with 10 or 14
+  controls failed. This is the IPOPT path sensitivity noted above for the
+  bounds-only `rho` floor, and it has not yet been checked against the base
+  `two-spline` family (which keeps the `rho` hull rows) on the same cells.

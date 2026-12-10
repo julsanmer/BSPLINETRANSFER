@@ -2,11 +2,48 @@
 
 ## Current Scope
 
-The active runnable workflow is the Gondelach vs cylindrical B-spline study for
-Mars, Tempel 1, 1989 ML, and Mercury. The public optimizer directory contains
-only modules used by this paper-facing workflow.
+The official workflow is the two-stage pipeline `optimizer/optimizers.py`:
+a minimum-Delta-V cylindrical B-spline seed followed by h-free Sundman
+shaping (`optimizer/sundman_hull_families.py`, default family
+`two-spline-quadrant`, `rho = 2 p q`) with the rational-Bezier hull thrust
+certificate. The two earlier Pythagorean stages, Levi-Civita in physical time
+(`pythagorean_3d_bernstein.py`) and the h-based Sundman solver
+(`pythagorean_3d_sundman.py`), are kept as references and provide the SPICE
+boundary setup, the Sundman time map and the hull function that the h-free
+module reuses. The Gondelach vs cylindrical B-spline study for Mars, Tempel 1,
+1989 ML, and Mercury (below) is the earlier paper workflow and still runs.
 
-## Dependency Map
+## Dependency Map: official pipeline
+
+```mermaid
+flowchart TD
+    pipeline["optimizer/optimizers.py"]
+    hfree["optimizer/sundman_hull_families.py (official)"]
+    hpq["optimizer/pythagorean_3d_sundman.py (h-based reference)"]
+    lc["optimizer/pythagorean_3d_bernstein.py (Levi-Civita, SPICE setup)"]
+    bern["optimizer/planar_cubic_bernstein.py (Bernstein algebra)"]
+    bspline["optimizer/optimization_Bspline_freetf.py (seed)"]
+    metrics["experiments/reference_metrics.py"]
+    spice["experiments/spice_ephemeris.py"]
+    compare["experiments/compare_sundman_families.py"]
+
+    pipeline --> bspline
+    pipeline --> hfree
+    pipeline --> hpq
+    compare --> pipeline
+    compare --> hfree
+    compare --> hpq
+    hfree --> hpq
+    hfree --> lc
+    hfree --> bern
+    hfree --> metrics
+    hpq --> lc
+    hpq --> bern
+    lc --> bern
+    lc --> spice
+```
+
+## Dependency Map: Gondelach vs B-spline study
 
 ```mermaid
 flowchart TD
@@ -35,7 +72,7 @@ flowchart TD
     helpers --> utils
 ```
 
-## Active Entry Point
+## Entry point of the Gondelach vs B-spline study
 
 Use `experiments/compare_gondelach_fig2_fig3_bspline10.py` with one of these cases:
 

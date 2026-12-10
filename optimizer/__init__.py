@@ -36,7 +36,6 @@ _EXPORTS = {
     "propagate_L": ("optimizer.orbit_utils", "propagate_L"),
     "rev_defaults": ("optimizer.targets", "rev_defaults"),
     "rv_to_mee_sym": ("optimizer.orbit_utils", "rv_to_mee_sym"),
-    "solve_free_tf_cartesian_bspline": ("optimizer.optimization_Bspline_freetf", "solve_free_tf_cartesian_bspline"),
     "solve_free_tf_cylindrical_bspline": (
         "optimizer.optimization_Bspline_freetf",
         "solve_free_tf_cylindrical_bspline",
